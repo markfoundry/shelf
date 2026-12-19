@@ -328,3 +328,100 @@ Not fixed:
 
 ## Emulator state at the end of Run C
 Restored with `tmp/build-c/restore.sh` and checked live: home resolves to `com.google.android.apps.nexuslauncher/.NexusLauncherActivity`, only user 0 (work user 12 removed), third-party packages are exactly `com.markfoundry.keyboard`, `com.priyanshu.tideline`, `in.stax.stax` (all 60 stubs and `com.markfoundry.shelf` uninstalled), the App Library tile removed from Quick Settings, night mode no, font_scale 1.0, gestural nav overlay only, animator_duration_scale 1, always_finish_activities untouched (null), `/sdcard/ui.xml` removed. Stub APK builds stay cached in `tmp/stubs/`.
+
+---
+
+# Fix round (Run D)
+
+Opus builder, emulator-5556 (stax_test, Android 15), 2026-12-20. Input: Fable's M6 review (`tmp/review-fable/M6-findings.md`) and the Opus test findings (`tmp/test-opus/FINDINGS.md`). Scratch, scripts and shots: `tmp/fix-opus/` (`a.sh` has `jank`, `order`, `tiles`; `fs.py` summarises framestats).
+
+## Fixed
+1. Fable 1 (important), an explicit category choice always shows. `AppEntry.isOverride` (moved out of CategoryPicker); `LibraryBuilder.fold` never folds a tile that holds an overridden app. Automatic small folders still fold. Picker, Uncategorised tab and Library now agree. Tests `LibraryTilesTest.anOverrideIntoAOneAppCategoryShowsThatFolder` and `anOverrideIntoFinanceKeepsTheMergedFolder`; dropping the check fails both. Emulator (Smallest folder 5, so the 2-app Games tile was in Other): Categories > Uncategorised > Xyloq > Games. Xyloq left the list (`item1-assign-after-pick.png`), the Library showed a Games folder of 3 while Health and Education stayed in Other (`item1-library-games.png`), and the picker header read "Xyloq / Now in Games, your choice".
+2. Fable 2 (important), no reshuffle after the first frame. On a start with a snapshot at hand, `LibraryActivity` holds the first frame (an OnPreDrawListener on the decor) until the on-show publish has been delivered: `AppRepository.setLibraryOnScreen(true, ready)` posts `ready` to main after that publish. The cap is 150 ms. A cold start (snapshot v0) never waits. Only the latest start's `ready` releases the hold, and onStop and onDestroy release it too. An unchanged tile is not re-bound (`CategoryTileView.tile` equality), and the grid lays out only when the tile count changes.
+   - Proof (debug lines `LibraryController.render: vN` and `onDrawn: first frame after start shows vN`): every hot start (HOME, then relaunch) rendered the stale vN and the fresh vN+1 before the first frame, and the first frame showed vN+1.
+   - Release logs `LibraryActivity.releaseFrame: held X ms, fresh=true|false` at info level. With the usage cache warm, the hold was 10 to 36 ms.
+   - The hold alone did not cover Fable's "first open of the morning". Once the 5-minute usage cache had expired, the on-show publish re-read 7 days of usage events. After 5 minutes in the background, one release run hit the cap: `held 165 ms, fresh=false`, HOT 291 ms. Two more fixes:
+     - The usage read is now incremental. `AppRepository` keeps the resumed events, and a refresh reads only the events since the last read; a full 7-day read happens the first time, after `debugRefreshCaches`, or after a gap or clock change. `UsageScorer.mergeEvents` is pure and tested (`usageEventsAreReadOnceThenOnlyTheNewOnesAreAdded`), and `UsageSource.events(from, to)` takes a range.
+     - `onStart` posts `setLibraryOnScreen(true)` before `reloadIfStale()`, so the 6-hour safety reload (a full app reload, about 360 ms on the emulator) no longer runs ahead of the on-show publish. The reload now publishes with the Library already on screen, so its caches do not refresh. So an app removed during a missed broadcast can show for a moment and then go, and one installed during a missed broadcast can appear in Recently Added and its folder after the first frame. Phone check, since 6 hours cannot be waited out here.
+   - After both fixes, the same scenario (cold start, HOME, 5 min 25 s idle, warm start) on the final release logged `held 33 ms, fresh=true`. The debug build logged `refreshUsage: full=false read=2 events=589`, then `first frame after start shows v3`. The startup table above was measured just before these two changes. They do not touch the cold path and only shorten the warm one.
+   - Startup, release, `am start -W`, 6 runs each, before vs after:
+
+     | Start | Before (median) | After (median) |
+     |---|---|---|
+     | Cold | 324 ms | 324 ms |
+     | Hot (HOME, relaunch), usage access off | 67 ms | 72 ms |
+     | Hot (HOME, relaunch), usage access on | 71.5 ms | 82 and 95.5 ms (two series) |
+3. Opus M1 (jank): investigated, no code change. See Performance below.
+4. Fable 11, loose keyword prefixes. `meet*` became `meet meeting meetings`, and `book*` became `book books ebook ebooks audiobook audiobooks`. The table version line is unchanged, as in Run B's tightening; bumping it is the lead's call.
+   - `LooseKeywordTest.bookAndMeetAreWholeWords`: Booksy, Meetup and Bookmark Saver are no longer Reading or Productivity. PocketBook Reader, Free eBooks, My Books and Audiobooks Daily stay Reading. Meet, Zoom Meetings and Team Meeting Notes stay Productivity.
+   - Grouping reports are unchanged: fixture 0 wrong (0.0% Other), holdout 0 wrong (53.3% Other), real phone 85 rows with 0 wrong.
+5. Opus m1 / Fable 6: the All apps filter also matches the reason as the row shows it. `Exports.how` now feeds the row text, the content description and the filter. "choice", "your choice" and "no rule" find rows; "override" still does. `ExportsTest` extended; emulator `item5-filter-your-choice.png`.
+6. Opus m5: one rule on all three screens. Labels under "#" (punctuation, emoji, digits, other scripts) come after A to Z. `SearchRanker.hashLast` is used by `azOrder` (A to Z, Categories list) and by `LibraryBuilder.comparator` right after the score (folders). Test `symbolLabelsGoLastInFoldersAsInAToZ` (dropping the rule fails it).
+   - Emulator check with 7 of the tester's cached stress stubs: `?Question`, `(Parens)`, `@Mention`, `#hashtag`, two emoji labels, and `aardvark`. The Other folder, A to Z and the Categories list all show letters first, then the same six in the same order (`item6-other-folder.png`, `item6-az-end.png`, `item1-assign-after-pick.png`).
+   - `fold()` now uses a precompiled regex, and `section()` folds only the first 4 chars, since it runs in every tile sort.
+7. Opus m7: `Launcher.start(..., suspended)` returns false for a suspended app. The start still runs, so the system "app paused" dialog shows, but LibraryController and HomeActivity do not record it. `AppRepository.isSuspended` checks the entry flag or the live LauncherActivityInfo flag. Failed starts were already not recorded. Emulator (debug build): with Zorvane suspended, search + Enter put SuspendedAppActivity on top and wrote 0 lines to launches.txt. After unsuspending, a launch wrote 1 line.
+8. Opus m2: `setMergeFinance` no longer resets the daily order. The merged tile takes Productivity's place, and a split Finance takes its own cached place. `setMinFolder` never reset the order. `setOrderByUse` still recomputes it at once, as Settings says. Test `combiningFinanceKeepsTheCachedOrder`. Emulator: the tile order was identical before, merged (Productivity & Finance in Productivity's place) and split again.
+9. Opus m4: reproduced with a 39-app folder made through overrides.
+   - The panel already clipped to its rounded rect: a pixel read shows nothing drawn above the panel top. What showed was the bottom of the previous row's labels inside the 14 dp top padding, under the rounded corners.
+   - The folder grid now fades its top edge over the padding plus 10 dp. The bottom edge is unchanged, as on the Library page.
+   - Shots: before `m4-crop-c.png`, after `item9-crop-end.png` and `item9-games-mid.png`.
+
+## Performance (Opus M1; emulator only, advisory)
+Tester's protocol: 60 stubs, force-stop, LibraryActivity, `gfxinfo reset`, then 10 swipes down and 10 up at 250 ms each.
+
+| APK | Janky frames | p50 | p90 |
+|---|---|---|---|
+| Before, `tmp/shelf-final-release.apk` (4 runs) | 81.6%, 85.3%, 87.4%, 85.5% | 61 to 65 ms | 81 to 85 ms |
+| After, `tmp/shelf-fix-release.apk` (2 runs) | 83.6%, 89.2% | 65 ms | 81 to 85 ms |
+
+The two are the same within run-to-run noise.
+
+- Framestats: the UI thread does about 0.1 ms per frame (recording 0.06 ms, layout about 0). The time is on the RenderThread: waiting for the previous frame (SyncQueued to SyncStart, 25 ms), issuing draw commands (14 ms), GPU work (28 ms), plus dequeueBuffer (12 ms).
+- gfxinfo's "Slow UI thread" counts Vsync to SyncStart, so it measures this GPU backpressure, not UI work. The tester's 170/454 slow UI frames are that.
+- Bisect by APK: M2 81-82%, M4 82-85%, M6 85-87%, so nothing regressed along the way. Run A's 56-60% for M2 used a different gesture on HomeActivity.
+- Toggle experiments (debug build, one run each, code removed afterwards):
+
+  | Variant | Janky | p50 |
+  |---|---|---|
+  | Baseline | 80% | |
+  | No scrim | 79% | |
+  | No top fade | 83% | |
+  | No tile plates | 78% | |
+  | No icons | 81% | |
+  | No titles | 87% | |
+  | All five off | 65% | 57 ms |
+  | No anti-aliasing on icon bitmaps | 87% | |
+  | Hardware layer per tile | 84% | |
+  | Opaque window, no wallpaper | 56% | 48 ms |
+
+- Conclusion: the cost is SwiftShader rendering and compositing a full-screen translucent window over the live wallpaper. With every grid element removed it is still 65% janky. Shelf's list screens and system Settings are opaque windows, which is why they measure better. None of the tested changes helps while keeping the look, so I changed nothing. Judge it on the S24 with the same swipes and `dumpsys gfxinfo com.markfoundry.shelf`.
+
+## Skipped (documented only)
+- Opus m3: big icons in a folder reorder by score after a launch. Owner decision; unchanged.
+- Opus m6: "Flight Deals" tie-break and "Under Score" via the package token. Table tuning; unchanged.
+- Fable 3: Back from an app launched in the Library returns to the Library. Unchanged; phone check.
+
+## Test counts (Run D)
+169 JVM tests, all green: 163 before, plus LibraryTilesTest +4 (21), LooseKeywordTest +1 (4) and UsageScorerTest +1 (5). ExportsTest gained assertions in an existing test. `./gradlew --offline test assembleDebug assembleRelease` exits 0. AGP's `test` runs only testDebugUnitTest, as in Run C.
+
+## Known bugs and rough edges (Run D)
+1. A warm start waits up to 150 ms for the on-show publish. If the phone is slower than that right after it unfreezes Shelf, the tiles can still change after the first frame; the log then shows `fresh=false`. Phone check: `adb logcat -s Shelf:I | grep releaseFrame` on the first open of the morning.
+2. A true warm start (activity recreated, process alive) was never exercised. In that path the hold's listener sits on the decor's observer before attach, and the timeout waits in the view's run queue until attach. The code reads correctly. Phone check.
+3. On a hot start, Android may show its own task snapshot (the last visit's screen) during the open animation, before Shelf's first frame. Shelf cannot change that image. Phone check: the first open of the morning.
+4. An automatically folded app shows in Other while its picker says "Now in Education, automatic". This is the Run B design, pinned by ExportsTest; only overridden apps unfold.
+5. If the order was computed while "Combine Finance" was on, Finance's use was counted under Productivity. Turning it off then puts Finance low until the next 04:00.
+6. Earlier open items are unchanged: Run A 1, 3, 7; Run B 5; Run C 1 to 7; Fable M6 4, 5, 7 to 10, 12 and the nits.
+
+## Artefacts (Run D)
+- Release APK: `tmp/shelf-fix-release.apk`, 259384 bytes, signed with the debug key as in earlier runs (`apksigner verify` passes). It requests exactly QUERY_ALL_PACKAGES, PACKAGE_USAGE_STATS and REQUEST_DELETE_PACKAGES (`tools/check-release-permissions.sh` OK).
+- Source snapshot: `tmp/snap-M7/`, with the same layout as `tmp/snap-M6` (project root without build/, .gradle/, .kotlin/, tmp/).
+
+## Emulator state at the end of Run D
+Checked live after the restore:
+- Uninstalled: `com.markfoundry.shelf`, all 60 stubs (`tools/stubs/make-stubs.sh uninstall`), and the 7 tester stress stubs installed for item 6 (`tmp/fix-opus/extra-installed.txt`).
+- Third-party packages are exactly `com.markfoundry.keyboard`, `com.priyanshu.tideline`, `in.stax.stax`.
+- Home resolves to `com.google.android.apps.nexuslauncher/.NexusLauncherActivity`. Only user 0 exists.
+- `sysui_qs_tiles` is unchanged; the App Library tile was never added in this run.
+- Night mode no, font_scale 1.0, all three animation scales 1, gestural nav overlay only.
+- No package is suspended, and `/sdcard/ui.xml` is gone.
+- Usage access went with the uninstall.
