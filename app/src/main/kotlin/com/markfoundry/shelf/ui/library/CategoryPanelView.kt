@@ -75,7 +75,13 @@ class CategoryPanelView(
         ellipsize = android.text.TextUtils.TruncateAt.END
     }
     private val adapter = Adapter()
-    private val grid = GridView(context).apply {
+    // A scrolled big folder: the row above fades out in the top padding instead of showing as cut labels under the
+    // rounded corners. The bottom edge stays as it is (as on the Library page).
+    private val grid = object : GridView(context) {
+        override fun getBottomFadingEdgeStrength() = 0f
+    }.apply {
+        isVerticalFadingEdgeEnabled = true
+        setFadingEdgeLength((padV + theme.dp(10f)).toInt())
         numColumns = COLUMNS
         stretchMode = GridView.NO_STRETCH
         columnWidth = cellW

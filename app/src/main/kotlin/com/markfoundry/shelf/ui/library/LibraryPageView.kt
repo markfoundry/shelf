@@ -110,6 +110,7 @@ class LibraryPageView(
         private val views = ArrayList<CategoryTileView>()
 
         fun setTiles(tiles: List<Tile>) {
+            val count = views.size
             while (views.size < tiles.size) {
                 val v = CategoryTileView(context, theme, metrics, icons, host)
                 views += v
@@ -117,7 +118,8 @@ class LibraryPageView(
             }
             while (views.size > tiles.size) removeView(views.removeAt(views.size - 1))
             for (i in tiles.indices) views[i].tile = tiles[i]
-            requestLayout()
+            // Tiles have a fixed size: only a new count needs a layout pass.
+            if (views.size != count) requestLayout()
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

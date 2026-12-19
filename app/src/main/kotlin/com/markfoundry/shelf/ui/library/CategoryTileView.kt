@@ -44,6 +44,8 @@ class CategoryTileView(
 
     var tile: Tile? = null
         set(value) {
+            // An unchanged tile (most publishes) is not redrawn.
+            if (field == value) return
             field = value
             contentDescription = value?.let { describe(it) }
             title = null
