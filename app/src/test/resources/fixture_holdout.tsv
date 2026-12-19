@@ -1,0 +1,32 @@
+# Holdout: written before keyword tuning and never tuned against. Same columns as fixture_apps.tsv.
+# It measures how unknown apps fare. Other is an acceptable answer here; a wrong category is not.
+com.fampay.in	FamPay	-	-	n	finance	holdout
+com.mpl.androidapp	MPL	-	-	n	games	holdout
+com.winzo.gold	WinZO	-	-	n	games	holdout
+com.dream11.fantasy	Dream11	-	-	n	games	holdout
+com.abhibus.mobile	AbhiBus	-	-	n	travel	holdout
+com.graymatrix.zee5	ZEE5	-	-	n	entertainment	holdout
+com.pocketfm.novel	Pocket FM	-	-	n	entertainment	holdout
+com.kukufm.android	Kuku FM	-	-	n	entertainment	holdout
+com.lokal.app	Lokal	-	-	n	reading	holdout
+com.healthkart.healthkart	HealthKart	-	-	n	health	holdout
+com.netmeds.app	Netmeds	-	-	n	health	holdout
+xyz.penpencil.physicswala	Physics Wallah	-	-	n	education	holdout
+com.adda247.app	Adda247	-	-	n	education	holdout
+com.cleanmaster.mguard	Clean Master	-	-	n	utilities	holdout
+com.lenovo.anyshare.gps	SHAREit	-	-	n	utilities	holdout
+com.manash.purplle	Purplle	-	-	n	shopping	holdout
+com.paytmmoney	Paytm Money	-	-	n	finance	holdout
+com.icicisecurities.direct	ICICI Direct	-	-	n	finance	holdout
+com.sbi.yono	YONO SBI	-	-	n	finance	holdout
+com.airtel.xstream	Airtel Xstream	-	-	n	entertainment	holdout
+com.jio.jioplay.tv	JioCinema	-	-	n	entertainment	holdout
+in.mohalla.video	Moj	-	-	n	entertainment	holdout
+com.zoomcar	Zoomcar	-	-	n	travel	holdout
+com.goodreads.kindle	Goodreads Kindle	-	-	n	reading	holdout
+com.marutisuzuki.connect	Suzuki Connect	-	-	n	travel	holdout
+com.ixigo.flights	ixigo Flights	-	-	n	travel	holdout
+com.sbicard.mobile	SBI Card	-	-	n	finance	holdout
+com.hdfclife.app	HDFC Life	-	-	n	finance	holdout
+com.zivame.app	Zivame	-	-	n	shopping	holdout
+com.meditationapp.india	Meditate India	-	-	n	health	holdout

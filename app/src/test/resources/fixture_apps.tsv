@@ -1,0 +1,84 @@
+# Grouping fixture. Columns (tab separated): package, label, platformCategory, signals, system, expected, kind
+# platformCategory: an ApplicationInfo.CATEGORY name, "-" for none, "flag" for none plus the legacy FLAG_IS_GAME.
+# signals: comma list or "-". system: y or n. kind says which layer is meant to place the row; "nonsense" rows must land in other.
+com.whatsapp	WhatsApp	-	-	n	social	table
+com.phonepe.app	PhonePe	-	-	n	finance	table
+in.swiggy.android	Swiggy	-	-	n	shopping	table
+com.application.zomato	Zomato	-	-	n	shopping	table
+com.netflix.mediaclient	Netflix	VIDEO	-	n	entertainment	table
+com.google.android.gm	Gmail	-	email	y	productivity	table
+com.sec.android.app.camera	Camera	-	camera	y	creativity	table
+com.android.chrome	Chrome	-	browser	y	utilities	table
+com.makemytrip	MakeMyTrip	-	-	n	travel	table
+com.duolingo	Duolingo	-	-	n	education	table
+com.strava	Strava	-	-	n	health	table
+com.amazon.kindle	Kindle	-	-	n	reading	table
+com.mojang.minecraftpe	Minecraft	GAME	-	n	games	table
+com.ubercab	Uber	-	-	n	travel	table
+com.instagram.android	Instagram	-	-	n	social	table
+com.samsung.android.game.gamebooster	Game Booster	-	-	y	games	prefix
+com.supercell.squad	Squad Busters	-	-	n	games	prefix
+com.zerodha.varsity	Varsity	-	-	n	finance	prefix
+com.microsoft.office.onenote	OneNote	-	-	n	productivity	prefix
+com.adobe.express	Adobe Express	-	-	n	creativity	prefix
+com.vidmate.player	VidMate	VIDEO	-	n	entertainment	platform
+com.hello.fmradio	Hello FM	AUDIO	-	n	entertainment	platform
+com.picselart.mix	Picsel Mix	IMAGE	-	n	creativity	platform
+com.kutumb.app	Kutumb	SOCIAL	-	n	social	platform
+com.newsly.india	Newsly	NEWS	-	n	reading	platform
+com.trailmaps.hiker	Trail Maps	MAPS	-	n	travel	platform
+com.taskwise.app	Taskwise	PRODUCTIVITY	-	n	productivity	platform
+com.kotak.neo	Kotak Neo Trading	PRODUCTIVITY	-	n	finance	platform
+com.google.android.marvin.talkback	TalkBack	ACCESSIBILITY	-	y	utilities	platform
+com.imangi.templerun2	Temple Run 2	flag	-	n	games	flag
+com.fingersoft.hillclimb	Hill Climb	flag	-	n	games	flag
+com.peoplefun.wordcross	Wordscapes	flag	-	n	games	flag
+com.miniclip.eightballpool	8 Ball Pool	GAME	-	n	games	platform
+com.android.dialer	Phone	-	dialer,contacts	y	social	signal
+com.android.contacts	Contacts	-	contacts	y	social	signal
+com.android.camera2	Camera	-	camera,gallery	y	creativity	signal
+com.android.documentsui	Files	-	files	y	utilities	signal
+com.readdle.spark	Spark	-	email	n	productivity	signal
+com.maxmpz.audioplayer	Poweramp	-	music	n	entertainment	signal
+com.kiwibrowser.browser	Kiwi	-	browser	n	utilities	signal
+com.weatherzone.live	Weatherzone	-	weather	n	reading	signal
+com.oneplus.calendar	Planner	-	calendar	n	productivity	signal
+com.kotak811mobilebankingapp.instantsavingsupiscanandpayrecharge	Kotak811	-	-	n	finance	keyword
+com.canarabank.mobility	Canara ai1	-	-	n	finance	keyword
+com.boi.ua.android	BOI Mobile	-	-	n	finance	keyword
+com.infrasoft.uboi	Vyom	-	-	n	finance	keyword
+com.bharatcoop.mbank	Bharat Coop Bank	-	-	n	finance	keyword
+com.saraswat.mobile	Saraswat Bank	-	-	n	finance	keyword
+com.sbi.upi	BHIM SBI Pay	-	-	n	finance	keyword
+com.jar.app	Jar	-	-	n	finance	keyword
+com.policybazaar	Policybazaar	-	-	n	finance	keyword
+org.altruist.BajajExperia	Bajaj Finserv	-	-	n	finance	keyword
+indwin.c3.shareapp	slice	-	-	n	finance	keyword
+com.dhan.live	Dhan	-	-	n	finance	keyword
+com.done.faasos	EatSure	-	-	n	shopping	keyword
+com.licious	Licious	-	-	n	shopping	keyword
+com.freshtohome	FreshToHome	-	-	n	shopping	keyword
+in.dmart	DMart Ready	-	-	n	shopping	keyword
+com.yum.pizzahut	Pizza Hut	-	-	n	shopping	keyword
+com.magicpin.local	magicpin	-	-	n	shopping	keyword
+app.mobile.countrydelight	Country Delight	-	-	n	shopping	keyword
+com.box8.android	BOX8 Food Delivery	-	-	n	shopping	keyword
+app.zophop	Chalo	-	-	n	travel	keyword
+com.dmrc.metro	Delhi Metro Rail	-	-	n	travel	keyword
+com.cris.utsmobile	UTS	-	-	n	travel	keyword
+com.example.qrscan	QR Scanner	-	-	n	utilities	keyword
+com.splend.voicerec	Voice Recorder	-	-	n	utilities	keyword
+com.lyrebird.photoeditor	Photo Editor	-	-	n	creativity	keyword
+com.dailyyoga.in	Daily Yoga	-	-	n	health	keyword
+com.stepcounter.pedometer	Step Counter	-	-	n	health	keyword
+com.hindi.dictionary	Hindi Dictionary	-	-	n	education	keyword
+com.testbook.tbapp	Testbook Exam Prep	-	-	n	education	keyword
+com.android.stk	SIM Toolkit	-	-	y	utilities	system
+com.google.android.apps.wellbeing	Digital Wellbeing	-	-	y	utilities	system
+com.google.android.projection.gearhead	Android Auto	-	-	y	utilities	system
+com.xyloq.app	Xyloq	-	-	n	other	nonsense
+io.vrenn	Vrenn	-	-	n	other	nonsense
+com.plimbo.android	Plimbo	-	-	n	other	nonsense
+net.zorvane	Zorvane	-	-	n	other	nonsense
+com.quobix.client	Quobix	-	-	n	other	nonsense
+co.tavrim	Tavrim	-	-	n	other	nonsense

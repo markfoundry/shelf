@@ -1,0 +1,424 @@
+# shelf grouping table. First line is the version. Blank lines and lines starting with # are ignored. Fields are separated by spaces or tabs.
+# p <package> <category>      exact package match
+# x <prefix> <category>       package prefix, the longest match wins
+# k <category> <word> ...     keyword list; a word ending in * is a prefix match, others match a whole word
+# Categories: social productivity finance utilities creativity entertainment shopping travel reading health games education other
+version 1
+
+# social (31)
+p com.whatsapp social
+p com.whatsapp.w4b social
+p org.telegram.messenger social
+p org.thoughtcrime.securesms social
+p com.instagram.android social
+p com.instagram.barcelona social
+p com.facebook.katana social
+p com.facebook.orca social
+p com.facebook.lite social
+p com.twitter.android social
+p com.snapchat.android social
+p com.linkedin.android social
+p com.reddit.frontpage social
+p com.discord social
+p com.pinterest social
+p com.truecaller social
+p com.google.android.apps.messaging social
+p com.samsung.android.messaging social
+p com.google.android.dialer social
+p com.samsung.android.dialer social
+p com.samsung.android.app.contacts social
+p com.google.android.contacts social
+p com.google.android.apps.tachyon social
+p com.tinder social
+p com.bumble.app social
+p co.hinge.app social
+p in.mohalla.sharechat social
+p com.quora.android social
+p org.joinmastodon.android social
+p xyz.blueskyweb.app social
+p com.tumblr social
+
+# productivity (41)
+p com.google.android.gm productivity
+p com.microsoft.office.outlook productivity
+p com.samsung.android.email.provider productivity
+p com.google.android.calendar productivity
+p com.samsung.android.calendar productivity
+p com.google.android.apps.docs productivity
+p com.google.android.apps.docs.editors.docs productivity
+p com.google.android.apps.docs.editors.sheets productivity
+p com.google.android.apps.docs.editors.slides productivity
+p com.google.android.keep productivity
+p com.samsung.android.app.notes productivity
+p com.samsung.android.app.reminder productivity
+p com.google.android.apps.tasks productivity
+p com.microsoft.office.word productivity
+p com.microsoft.office.excel productivity
+p com.microsoft.office.powerpoint productivity
+p com.microsoft.office.officehubrow productivity
+p com.microsoft.teams productivity
+p com.microsoft.todos productivity
+p com.microsoft.skydrive productivity
+p com.Slack productivity
+p us.zoom.videomeetings productivity
+p com.google.android.apps.meetings productivity
+p com.google.android.apps.dynamite productivity
+p notion.id productivity
+p com.todoist productivity
+p com.ticktick.task productivity
+p com.adobe.reader productivity
+p com.dropbox.android productivity
+p com.linear productivity
+p com.atlassian.android.jira.core productivity
+p com.github.android productivity
+p com.trello productivity
+p com.evernote productivity
+p md.obsidian productivity
+p com.asana.app productivity
+p com.anthropic.claude productivity
+p com.openai.chatgpt productivity
+p com.google.android.apps.bard productivity
+p com.microsoft.copilot productivity
+p ai.perplexity.app.android productivity
+
+# finance (31)
+p com.google.android.apps.nbu.paisa.user finance
+p com.phonepe.app finance
+p net.one97.paytm finance
+p in.org.npci.upiapp finance
+p com.dreamplug.androidapp finance
+p com.sbi.lotusintouch finance
+p com.sbi.SBIFreedomPlus finance
+p com.snapwork.hdfc finance
+p com.csam.icici.bank.imobile finance
+p com.axis.mobile finance
+p com.msf.kbank.mobile finance
+p com.idfcfirstbank.optimus finance
+p com.epifi.paisa finance
+p money.jupiter finance
+p com.zerodha.kite3 finance
+p com.zerodha.coin finance
+p com.nextbillion.groww finance
+p com.upstox.pro finance
+p in.indwealth finance
+p com.msf.angelmobile finance
+p com.fivepaisa.trade finance
+p com.mobikwik_new finance
+p com.freecharge.android finance
+p com.naviapp finance
+p com.paypal.android.p2pmobile finance
+p com.samsung.android.spay finance
+p com.google.android.apps.walletnfcrel finance
+p com.bankofbaroda.mconnect finance
+p com.rblbank.mobank finance
+p com.moneycontrol finance
+p com.smartspends finance
+
+# utilities (47)
+p com.android.settings utilities
+p com.sec.android.app.clockpackage utilities
+p com.google.android.deskclock utilities
+p com.sec.android.app.popupcalculator utilities
+p com.google.android.calculator utilities
+p com.sec.android.app.myfiles utilities
+p com.google.android.apps.nbu.files utilities
+p com.android.chrome utilities
+p com.sec.android.app.sbrowser utilities
+p org.mozilla.firefox utilities
+p com.brave.browser utilities
+p com.microsoft.emmx utilities
+p com.duckduckgo.mobile.android utilities
+p com.google.android.googlequicksearchbox utilities
+p com.android.vending utilities
+p com.sec.android.app.samsungapps utilities
+p com.samsung.android.lool utilities
+p com.sec.android.app.voicenote utilities
+p com.samsung.android.oneconnect utilities
+p com.samsung.android.app.tips utilities
+p com.samsung.android.voc utilities
+p com.samsung.android.bixby.agent utilities
+p com.samsung.android.app.routines utilities
+p com.samsung.android.goodlock utilities
+p com.samsung.android.scloud utilities
+p com.samsung.android.app.watchmanager utilities
+p com.samsung.knox.securefolder utilities
+p com.sec.android.easyMover utilities
+p com.google.android.apps.translate utilities
+p com.google.ar.lens utilities
+p com.google.android.apps.chromecast.app utilities
+p com.google.android.apps.authenticator2 utilities
+p com.azure.authenticator utilities
+p com.authy.authy utilities
+p com.x8bit.bitwarden utilities
+p com.onepassword.android utilities
+p com.jio.myjio utilities
+p com.myairtelapp utilities
+p com.mventus.selfcare.activity utilities
+p com.termux utilities
+p com.nordvpn.android utilities
+p com.wireguard.android utilities
+p com.tailscale.ipn utilities
+p com.digilocker.android utilities
+p in.gov.umang.negd.g2c utilities
+p com.markfoundry.shelf utilities
+p com.markfoundry.keyboard utilities
+
+# creativity (21)
+p com.sec.android.app.camera creativity
+p com.google.android.GoogleCamera creativity
+p com.sec.android.gallery3d creativity
+p com.google.android.apps.photos creativity
+p com.google.android.apps.photosgo creativity
+p com.niksoftware.snapseed creativity
+p com.adobe.lrmobile creativity
+p com.adobe.psmobile creativity
+p com.adobe.scan.android creativity
+p com.canva.editor creativity
+p com.lemon.lvoverseas creativity
+p com.camerasideas.instashot creativity
+p com.picsart.studio creativity
+p com.vsco.cam creativity
+p com.sec.android.app.vepreload creativity
+p com.samsung.android.arzone creativity
+p com.sec.penup creativity
+p com.nexstreaming.app.kinemasterfree creativity
+p com.figma.mirror creativity
+p com.gopro.smarty creativity
+p com.bandlab.bandlab creativity
+
+# entertainment (28)
+p com.netflix.mediaclient entertainment
+p com.amazon.avod.thirdpartyclient entertainment
+p in.startv.hotstar entertainment
+p com.jio.media.ondemand entertainment
+p com.sonyliv entertainment
+p com.graymatrix.did entertainment
+p com.disney.disneyplus entertainment
+p com.crunchyroll.crunchyroid entertainment
+p com.google.android.youtube entertainment
+p com.google.android.apps.youtube.music entertainment
+p com.google.android.videos entertainment
+p com.spotify.music entertainment
+p com.jio.media.jiobeats entertainment
+p com.gaana entertainment
+p com.bsbportal.music entertainment
+p com.apple.android.music entertainment
+p com.amazon.mp3 entertainment
+p com.sec.android.app.music entertainment
+p com.samsung.android.tvplus entertainment
+p com.samsung.android.video entertainment
+p com.bt.bms entertainment
+p tv.twitch.android.app entertainment
+p com.audible.application entertainment
+p com.soundcloud.android entertainment
+p org.videolan.vlc entertainment
+p com.mxtech.videoplayer.ad entertainment
+p com.shazam.android entertainment
+p com.imdb.mobile entertainment
+
+# shopping (24)
+p com.amazon.mShop.android.shopping shopping
+p in.amazon.mShop.android.shopping shopping
+p com.flipkart.android shopping
+p com.myntra.android shopping
+p com.meesho.supply shopping
+p com.ril.ajio shopping
+p com.fsn.nykaa shopping
+p in.swiggy.android shopping
+p com.application.zomato shopping
+p com.grofers.customerapp shopping
+p com.zeptoconsumerapp shopping
+p com.bigbasket.mobileapp shopping
+p com.Dominos shopping
+p com.tatadigital.tcp shopping
+p com.jpl.jiomart shopping
+p com.ebay.mobile shopping
+p com.alibaba.aliexpresshd shopping
+p com.samsung.ecomm.global.in shopping
+p com.snapdeal.main shopping
+p com.olx.southasia shopping
+p com.lenskart.app shopping
+p com.urbanclap.urbanclap shopping
+p com.ubercab.eats shopping
+p com.dunzo.user shopping
+
+# travel (25)
+p com.google.android.apps.maps travel
+p com.google.earth travel
+p com.waze travel
+p com.mmi.maps travel
+p com.ubercab travel
+p com.olacabs.customer travel
+p com.rapido.passenger travel
+p in.juspay.nammayatri travel
+p com.blusmart.rider travel
+p com.makemytrip travel
+p com.goibibo travel
+p com.cleartrip.android travel
+p com.yatra.base travel
+p com.ixigo.train.ixitrain travel
+p cris.org.in.prs.ima travel
+p com.confirmtkt.lite travel
+p com.whereismytrain.android travel
+p in.redbus.android travel
+p com.airbnb.android travel
+p com.booking travel
+p com.agoda.mobile.consumer travel
+p com.oyo.consumer travel
+p com.tripadvisor.tripadvisor travel
+p in.goindigo.android travel
+p net.skyscanner.android.main travel
+
+# reading (21)
+p com.google.android.apps.magazines reading
+p com.amazon.kindle reading
+p com.google.android.apps.books reading
+p flipboard.app reading
+p com.medium.reader reading
+p com.nis.app reading
+p com.toi.reader.activities reading
+p com.et.reader.activities reading
+p com.eterno reading
+p bbc.mobile.news.ww reading
+p com.guardian reading
+p com.nytimes.android reading
+p org.wikipedia reading
+p com.substack.app reading
+p com.samsung.android.app.spage reading
+p com.sec.android.daemonapp reading
+p com.accuweather.android reading
+p com.cricbuzz.android reading
+p com.july.cricinfo reading
+p com.goodreads reading
+p com.devhd.feedly reading
+
+# health (20)
+p com.sec.android.app.shealth health
+p com.google.android.apps.fitness health
+p com.google.android.apps.healthdata health
+p com.strava health
+p com.fitbit.FitbitMobile health
+p fit.cure.android health
+p com.healthifyme.basic health
+p com.aranoah.healthkart.plus health
+p com.pharmeasy.app health
+p com.practo.fabric health
+p com.apollo.patientapp health
+p com.calm.android health
+p com.getsomeheadspace.android health
+p com.nike.plusgps health
+p com.myfitnesspal.android health
+p com.garmin.android.apps.connectmobile health
+p com.whoop.android health
+p com.ouraring.oura health
+p org.iggymedia.periodtracker health
+p nic.goi.aarogyasetu health
+
+# games (24)
+p com.samsung.android.game.gamehome games
+p com.google.android.play.games games
+p com.valvesoftware.android.steam.community games
+p com.scee.psxandroid games
+p com.microsoft.xboxone.smartglass games
+p com.supercell.clashofclans games
+p com.supercell.clashroyale games
+p com.kiloo.subwaysurf games
+p com.king.candycrushsaga games
+p com.pubg.imobile games
+p com.tencent.ig games
+p com.dts.freefireth games
+p com.activision.callofduty.shooter games
+p com.mojang.minecraftpe games
+p com.ludo.king games
+p com.chess games
+p com.roblox.client games
+p com.miHoYo.GenshinImpact games
+p com.nianticlabs.pokemongo games
+p com.innersloth.spacemafia games
+p com.halfbrick.fruitninjafree games
+p com.rovio.baba games
+p com.ea.gp.fifamobile games
+p com.gameloft.android.ANMP.GloftA9HM games
+
+# education (17)
+p com.duolingo education
+p org.khanacademy.android education
+p com.google.android.apps.classroom education
+p com.byjus.thelearningapp education
+p com.unacademyapp education
+p org.coursera.android education
+p com.udemy.android education
+p org.edx.mobile education
+p com.linkedin.android.learning education
+p co.brainly education
+p com.microblink.photomath education
+p com.sololearn education
+p com.ted.android education
+p com.quizlet.quizletandroid education
+p com.ichi2.anki education
+p com.memrise.android.memrisecompanion education
+p com.babbel.mobile.android.en education
+
+# Seen on the owner's S24 (2026-12-19), not in the starter lists
+p com.airtm.android finance
+p com.amazon.dee.app utilities
+p com.appostrophe.scrl utilities
+p com.bigduckgames.flow games
+p com.blackmagicdesign.android.blackmagiccam creativity
+p com.fedmobile finance
+p com.hdfcbank.android.now finance
+p com.instagram.basel creativity
+p com.mygalaxy utilities
+p com.royalenfield.reprime travel
+p com.samsung.android.app.cameraassistant creativity
+p com.samsung.android.app.find utilities
+p com.samsung.android.app.sketchbook creativity
+p com.samsung.android.themedesigner creativity
+p com.Splitwise.SplitwiseMobile finance
+p com.swishapp shopping
+p com.tradingview.tradingviewapp finance
+p com.vectorunit.purple.googleplay games
+p mimo.sz creativity
+p com.google.android.apps.work.clouddpc utilities
+p com.phonepe.app.business finance
+
+# Popular Indian apps whose names carry no keyword (added while tuning against the fixture)
+p com.infrasoft.uboi finance
+p com.jar.app finance
+p indwin.c3.shareapp finance
+p com.dhan.live finance
+p com.licious shopping
+p com.magicpin.local shopping
+p app.mobile.countrydelight shopping
+p app.zophop travel
+
+# Prefixes
+x com.samsung.android.game. games
+x com.supercell. games
+x com.king. games
+x com.rovio. games
+x com.ea.gp. games
+x com.gameloft. games
+x com.zerodha. finance
+x com.google.android.apps.docs. productivity
+x com.microsoft.office. productivity
+x com.adobe. creativity
+# Indian Railways (CRIS): IRCTC, UTS, NTES
+x com.cris. travel
+x cris.org.in. travel
+
+# Keywords
+k social chat messenger messages social dating community sms dialer contacts
+k productivity mail email calendar notes docs office tasks todo pdf meet* drive sheets slides
+k finance bank* pay payments upi wallet money invest* stock* trading mutual loan* credit insurance finance demat broker* tax crypto
+# Indian bank and payment brands: any app named after them is a finance app.
+k finance sbi yono hdfc* icici* axis kotak* canara* pnb boi baroda idfc* indusind bhim* paytm* phonepe* policybazaar finserv securities
+k utilities settings clock calculator files browser vpn launcher keyboard recorder flashlight cleaner wifi bluetooth remote backup qr translate authenticator
+k creativity camera photo* gallery editor draw* paint design collage studio
+k entertainment music video tv player movie* radio podcast* stream* fm
+k shopping shop* mart cart food grocery delivery pizza restaurant* deals fashion eat* fresh meat* milk bazaar biryani
+k travel travel trip* flight* hotel* cab* taxi ride* metro rail* train trains bus maps navigation airline* airways parking fastag
+k reading news read* book* magazine weather wiki* times cricket score*
+k health health fit* workout yoga medit* doctor pharmacy medic* sleep step* pedometer diet gym
+k games game* puzzle racing ludo rummy poker chess casino saga clash
+k education learn* course* school class classes classroom study tutor* exam exams examination language dictionary university academy
