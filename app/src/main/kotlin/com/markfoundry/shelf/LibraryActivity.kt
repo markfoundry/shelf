@@ -5,6 +5,9 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.ViewTreeObserver
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import android.widget.FrameLayout
@@ -82,14 +85,57 @@ class LibraryActivity : Activity() {
         super.onStart()
         started = true
         library.start()
+        // The snapshot at hand is from the last visit; Suggestions and the order refresh as the Library shows. Hold
+        // the first frame for that fresh snapshot (capped), so the tiles never reshuffle after the first frame. A
+        // cold start has nothing to show yet and never waits.
+        if (shelf.repository.snapshot.version > 0) holdFirstFrame()
+        holdToken += 1
+        val token = holdToken
+        shelf.repository.setLibraryOnScreen(true) { if (token == holdToken) releaseFrame(fresh = true) }
+        // After the on-show publish, so a 6-hour safety reload never delays the first frame.
         shelf.repository.reloadIfStale()
-        shelf.repository.setLibraryOnScreen(true)
         tone.start()
         blur.start(window, shelf.repository.prefs.blurLibrary)
     }
 
+    private var hold: ViewTreeObserver.OnPreDrawListener? = null
+    /** Only the ready call of the latest start may release the hold. */
+    private var holdToken = 0
+    private var holdAt = 0L
+    private val holdTimeout = Runnable { releaseFrame(fresh = false) }
+
+    private fun holdFirstFrame() {
+        releaseFrame(fresh = false)
+        val l = ViewTreeObserver.OnPreDrawListener { false }
+        try {
+            window.decorView.viewTreeObserver.addOnPreDrawListener(l)
+        } catch (e: RuntimeException) {
+            Log.w("Shelf", "LibraryActivity.holdFirstFrame: failed", e)
+            return
+        }
+        hold = l
+        holdAt = SystemClock.uptimeMillis()
+        window.decorView.postDelayed(holdTimeout, HOLD_MS)
+    }
+
+    private fun releaseFrame(fresh: Boolean) {
+        val l = hold ?: return
+        hold = null
+        val decor = window.decorView
+        decor.removeCallbacks(holdTimeout)
+        try {
+            // The observer of the attached window, not the one the listener was added to before attach.
+            decor.viewTreeObserver.removeOnPreDrawListener(l)
+        } catch (e: RuntimeException) {
+            Log.w("Shelf", "LibraryActivity.releaseFrame: failed", e)
+        }
+        decor.invalidate()
+        Log.i("Shelf", "LibraryActivity.releaseFrame: held ${SystemClock.uptimeMillis() - holdAt} ms, fresh=$fresh")
+    }
+
     override fun onStop() {
         super.onStop()
+        releaseFrame(fresh = false)
         started = false
         tone.stop()
         blur.stop()
@@ -132,6 +178,7 @@ class LibraryActivity : Activity() {
     }
 
     override fun onDestroy() {
+        releaseFrame(fresh = false)
         library.stop()
         tone.stop()
         blur.stop()
@@ -139,5 +186,10 @@ class LibraryActivity : Activity() {
             (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
         }
         super.onDestroy()
+    }
+
+    private companion object {
+        /** Longest wait for the fresh snapshot before the first frame (the publish includes the usage query). */
+        const val HOLD_MS = 150L
     }
 }
