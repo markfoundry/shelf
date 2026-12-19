@@ -216,3 +216,115 @@ Not fixed:
 
 ## Emulator state at the end of Run B
 Restored with `tmp/build-b/restore.sh` and checked live: home resolves to `com.google.android.apps.nexuslauncher/.NexusLauncherActivity`, only user 0 (work user 11 removed), third-party packages are exactly `com.markfoundry.keyboard`, `com.priyanshu.tideline`, `in.stax.stax` (all 60 stubs and `com.markfoundry.shelf` uninstalled, so usage access and prefs are gone too), night mode no, font_scale 1.0, gestural nav overlay only, animator_duration_scale 1, `/sdcard/ui.xml` removed. Other files in `/sdcard` and `/data/local/tmp` predate Run B and were left alone. Stub APK builds stay cached in `tmp/stubs/`.
+
+---
+
+# Run C (M5, M6)
+
+## Owner pivot (from the coordinator, during M5)
+The owner keeps One UI Home as the default. Shelf is used as a standalone App Library (LibraryActivity), opened from its icon in the One UI dock, the side key or a Quick Settings tile. HomeActivity stays in the app, optional and lower priority: no new home features, only safety fixes. Run C was re-prioritised: LibraryActivity first, then the Quick Settings tile, then Library-only M5 items, then M6 hardening and docs for the standalone use.
+
+## M5 App Library first, Settings, assignment, polish: done
+What exists:
+- `LibraryActivity` as a first-class app: `singleTask` (repeat launches keep one ActivityRecord), a `GuardLayout` root, `WallpaperTone` (status bar icons and label colour follow `WallpaperColors` HINT_SUPPORTS_DARK_TEXT, API 31+ guarded), opt-in blur, `onNewIntent` closes overlays and scrolls to the top. The back callback is registered only while search, a folder or a menu is open, so plain Back uses the system predictive back. New `LibraryTheme`: the system see-through scrim behind 3-button navigation only.
+- `LibraryTileService` "App Library": `unlockAndRun` when locked, `startActivityAndCollapse(PendingIntent)` on API 34+, the Intent form below. Bound with BIND_QUICK_SETTINGS_TILE; no new uses-permission.
+- Settings, full list: App Library (Usage access, Category order, Combine Finance, Smallest folder, Blur the wallpaper), Categories (Uncategorised apps with a live count, All apps and categories), Home screen (optional) (Default home app says Shelf is optional, Swipe up, New apps go to, Add all apps to Home, Reset home layout), About (version, grouping table version, app counts personal and work, "Placed by" counts per layer). Reached by long-press on the search pill and by the "Shelf Settings" launcher icon.
+- `AssignActivity`: Uncategorised and All apps tabs, a filter on All apps (every word must match label, package, category, reason or "work"), rows with icon, "(work)" and "Category, how". Tap opens the shared picker. Export menu: uncategorised and my choices (tab 1), all apps and my choices (tab 2), each as Share and Copy, formats exactly as PLAN section 3. Tab and filter survive process death.
+- `CategoryPicker`, the same rows in the Library menu and in AssignActivity: a header "label / Now in X, your choice|automatic", 12 categories with a check mark on the current one, "Reset to automatic" when overridden.
+- `PopupMenuView`: the long-pressed icon is drawn above the dim (6% lift), hidden when the card would cover it; header rows; clamped placement.
+- `Motion.off`: every animation (panel, search, menus, icon fade-in) is instant when the animator scale is 0.
+- Gesture exclusion: the A to Z strip sets a band of at most 200 dp (non-home windows), centred on the letters.
+- `LaunchGate`: a second launch of the same app within 500 ms is dropped (one start, one launches.txt line).
+- `README.md`: build, install, standalone use (dock, side key, Quick Settings), optional home, how to revert, data files, feeding an export back into table.txt, emulator commands.
+
+How it was verified (emulator-5556, stax_test, 60 stubs; shots in `tmp/shots/`):
+- Library light and dark: `m5-library-light.png`, `m5-library-dark.png`; panel `m5-panel-light.png`, `m5-panel-dark.png`; search `m5-search-light.png`, `m5-search-dark.png`; picker `m5-picker-light.png`, `m5-picker-dark.png`; menu with the lifted icon `m5-menu-lift-light.png`; pill menu `m5-pill-menu.png`.
+- Font 1.3: `m5-library-font130.png`, `m5-panel-font130.png`, `m5-search-font130.png`, `m5-settings-font130.png`, `m5-settings-font130-b.png`. Nothing clipped.
+- 3-button navigation: `m5-library-3button-scrolled.png` (scrim behind the buttons), `m5-search-3button-nokb.png`, `m5-settings-3button.png`, `m5-settings-3button-bottom.png` (the last About line clears the buttons). Gesture navigation is every other shot. Optional home still renders after the repair test: `m6-repair-disabled-dock.png`.
+- Animations off: `m5-anim-off-sheet.png` (panel open and closed, search open and closed, each captured 150 to 300 ms after the input).
+- Gesture exclusion: dumpsys shows a 525 px band on the strip; an edge swipe inside it scrolled the letters and kept search open, one outside it was a system back (`m5-search-edge-in-band.png`).
+- Double tap: one start, "Launcher.start: dropped a repeat launch" logged, one launches.txt line.
+- Quick Settings tile: `m5-qs-tile.png`; a tap on the tile opened LibraryActivity from a force-stopped process (release too, `m6-release-qs.png`).
+- Settings: `m5-settings-light.png`, `m5-settings-light-scrolled.png`, `m5-settings-light-bottom.png`, `m5-settings-dark.png`.
+- Assign: `m5-assign-other-light.png`, `m5-assign-picker-light.png`, `m5-assign-after-pick.png` (picking Games wrote `p com.shelfstub.xyloq games` and the row left the list), `m5-assign-filter-light.png`, `m5-assign-all-light.png`, `m5-assign-dark.png`, `m5-assign-export-menu.png`, `m5-assign-share-sheet.png`. Copy of all apps logged 80 apps with other=6 (debug `ShelfExport` lines); copy of my choices logged `p com.shelfstub.xyloq games   # Xyloq`.
+- Blur: `m5-library-blur-light.png` (setBackgroundBlurRadius, no wallpaper blur on the emulator), `m5-library-blurbehind-light.png` (FLAG_BLUR_BEHIND, blurs, not clearly better). Hence opt-in, default off.
+
+## M6 Hardening: done
+- Guards: every LauncherApps, UserManager, start, clipboard, share, wallpaper and tile call is in a try (audited by grep at the end). The model thread catches Exception and LinkageError; `UsageSource.hasAccess` and `events` now catch LinkageError too, so a removed API reads as "no usage access" instead of failing every publish.
+- Last good snapshot: `GuardLayout` catches faults in measure, layout, draw and touch; `SnapshotGuard` rejects the faulty version and shows the last good one (2 retries, then empty, never a crash). It also ignores an older snapshot delivered after a newer one. Debug-only `FaultInjector`: `--ez shelf.fault true` logged "GuardLayout.dispatchDraw: view fault" then "LibraryController.onFault: back to v2 after 1 faults", same pid, Library on screen.
+- Corrupt and unreadable files (run-as on the debug build, then a cold start):
+  - `chmod 000 overrides.txt`: renamed to `overrides.txt.bad` with the old lines intact; nothing wrote over it. Before Run C a read error looked like "no file" and the next write replaced it.
+  - Garbage in layout.txt, overrides.txt, launches.txt and shelf.xml (prefs): the three text files were set aside (`layout.txt.bad`, `launches.txt.bad`, `overrides.txt.bad.<time>` because a .bad already existed), SharedPreferences logged "Cannot read" and started empty, the Library came up normally (`m6-corrupt-library.png`).
+  - Mutation check: removing the dock line size check in `LayoutCodec` makes `CorruptFilesTest` fail.
+- Process death: Assign with the All apps tab and filter "work" in the background, `am kill`, back to the front: same tab, same filter (`m6-release-after-kill.png`; the filter was lost before this run). LibraryActivity with a folder open, HOME, `am kill`, LAUNCHER start: COLD, 317 ms, one ActivityRecord, no crash.
+- Cold start, release, `am start -W` after force-stop, 5 to 6 runs: 80 apps TotalTime 303 to 364 ms, icons ready 348 to 438 ms; with a work profile (104 entries) TotalTime 283 to 329 ms and icons ready 393 to 442 ms, one emulator outlier at 668 ms. Median under 500 ms, so no disk icon cache. Icon threads now run just below the UI thread (Background priority also meant the background cgroup, small cores on the phone) and use up to 3 threads.
+- R8 release end to end on the emulator: QS tile tap from a stopped process, search "cam" (owner and work Camera), Back order (keyboard, search, leave), Settings, Assign, Export > Share all apps opened the chooser, process death as above. No crash in logcat.
+- APK: `tmp/shelf-final-release.apk`. aapt2 lists exactly QUERY_ALL_PACKAGES, PACKAGE_USAGE_STATS, REQUEST_DELETE_PACKAGES; `tools/check-release-permissions.sh` OK; `apksigner verify` passes (v2, one signer, the debug key as in Runs A and B).
+- `docs/PHONE-CHECKLIST.md`: written for the standalone use (dock icon, side key double press, QS tile, what to check, what to send back).
+
+## Deviations from the plan (Run C)
+1. The owner pivot above. Home got only safety fixes; drag polish, home animations and home wallpaper work were skipped (HomeActivity got the shared wallpaper tone, a top scrim and the lifted icon only because they came with shared code).
+2. Blur is an opt-in switch, default off, scrim unchanged. On the emulator it was not clearly better and it costs battery.
+3. "Add all apps to Home" adds personal apps only; work apps stay in the Work folder.
+4. `homeInUse`: a first-run home layout is seeded, and the dock is left out of Suggestions, only after HomeActivity has been shown in this process. As a standalone Library there is no Shelf dock, so its apps must not be hidden from Suggestions.
+5. Installers are read only for exports (`withInstallers`), not at every load: one Binder call per app was a large part of cold start.
+6. `overrides.txt` decodes leniently: bad lines are skipped, only an unknown version sets the file aside (M2 finding 20).
+7. A home entry whose app is disabled (or uninstalled) is dropped at the next full reload, and an entry whose launcher alias changed moves to the new entry at once (Fable M4 findings 1 and 2). Re-enabling the app does not put it back on home.
+8. Unpausing work apps from Shelf is not possible while One UI Home is the home app (Android allows it only to the default launcher or holders of MANAGE_USERS). Shelf shows "Work apps are paused. Turn them on in Quick Settings." No permission was added.
+9. Debug-only extras: `shelf.fault`, `shelf.refresh` and the `ShelfExport` log lines.
+
+## Known bugs and rough edges (Run C)
+1. Grouping on the real phone is untested: the table is from memory plus the lead's list. The first phone export should drive a table update.
+2. `cmd statusbar click-tile` does nothing after a force-stop on this emulator; a real tap works. Phone check.
+3. Not checked on the S24: One UI blur, what `getProfiles()` returns for Secure Folder or Dual Messenger, whether a paused work profile still lists its apps, `getApplicationInfo` null versus exception, side key launch, One UI's 3-button bar look.
+4. A home entry of an app that is installed and enabled but has no launcher entry right now stays hidden and still counts against the dock and page limits. Only reachable through Shelf's optional home.
+5. Corrupt `shelf.xml` (prefs) is dropped by Android, not set aside: settings go back to defaults.
+6. Run A 1 (emulator jank), 3 (nav mode change recreates HomeActivity) and 7 (no-launcher stub) and Run B 5 (locale change) are unchanged.
+7. In adb-driven runs the device leaves touch mode, so a focus ring can show on the Export button after a restore. Not seen with touch.
+
+## Reviewer items, Fable M4 (`tmp/review-fable/M4-findings.md`, read at the start of M6; at the end the file was unchanged, 23:25, and no new file had appeared)
+Fixed:
+- 1 (important): fixed for disabled and uninstalled apps and removed profiles; the rest is known bug 4 (an installed, enabled app with no launcher entry right now stays hidden, because a short empty list at a reload must not drop a real icon). `model/LayoutRepair` decides per entry (keep, drop, swap) from pure inputs; a full reload drops entries of a disabled or missing package in a live profile; paused, locked, failed or skipped profiles keep theirs; a single package callback never drops. Verified: Chrome disabled in the dock stayed after the callback and left at the next full reload ("repairLayout: full=true 17 -> 16"), `m6-repair-disabled-dock.png`. `LayoutRepairTest` 10 tests, mutation-checked (4 mutants, all caught).
+- 2 (important): alias or renamed activity. Swapped in place on onPackageAdded and onPackageChanged; a swap onto an entry already on home drops the old key.
+- 3: init steps are separate posts, each entry is guarded, a failed profile keeps its previous entries and is retried up to 3 times 5 s apart.
+- 4: cold start measured, see M6.
+- 5: read errors set the file aside instead of looking like "no file"; `launches.txt` is only created when it does not exist.
+- 6 and 22: `requestQuietModeEnabled` runs on its own thread; the failure toast says where to turn work apps on.
+- 7 (part): a drop of an app removed mid-drag is not written back.
+- 11: LinkageError caught in UsageSource.
+- 12: older snapshots ignored (`SnapshotGuardTest`).
+- 13 (part): `getApplicationInfo` returning null counts as not installed.
+- 14: popup placement clamped.
+- 15 (part): the drop, remap and keep decisions are in `model/` and tested.
+- 16: tile and panel order ends with the class name.
+- 17: an open folder closes when its tile disappears.
+- 20: a second corrupt file gets `<name>.bad.<time>` instead of replacing the first.
+- 10: an icon marked stale while it was loading stays stale and reloads.
+Not fixed:
+- 7 (rest), 8, 9, 18, 19: home drag edge cases (index during a model change, empty first page not persisted, second finger during a drag, menu during paging, page count change mid-swipe). Home is optional now (pivot).
+- 13 (rest): MATCH_ARCHIVED_PACKAGES does not fit the int flags of `LauncherApps.getApplicationInfo`; archived apps behave as before. Phone check.
+- 21: usage reads 7 days, scoring looks at 14. Reading 14 days doubles the cold-start usage query; left as is.
+- 23: a failed `serialOf` (-1) key. No input seen that triggers it.
+
+## Earlier reviewer and Run B items that belonged to Run C
+- M2 14 (double tap): fixed, `LaunchGate`. M2 15 (large-font clipping): fixed, folder title height and A to Z letter size cap, checked at 1.3. M2 16 (About table v0): About reads the loaded version ("Grouping table v1"). M2 17 (predictive back in LibraryActivity): fixed by registering the callback only while something is open. M2 20: fixed (lenient overrides, a bare `*` keyword is rejected by the parser). M2 13: installers lazy, cold start measured.
+- Run B 1 (icon under the menu dim): fixed. Run B 2 (white status icons over a light wallpaper top): the tone follows WallpaperColors.
+- Still open: M2 12 (rest, fixture kind) and M2 19 (`x com.adobe.`), both wait for the phone export.
+
+## Test counts (Run C)
+163 JVM tests, all green: CorruptFilesTest 1, ReleaseHygieneTest 10, ExporterTest 4, GroupingEngineTest 16, GroupingTableTest 11, LooseKeywordTest 3, OverridesTest 5, TokenizerTest 3, ExportsTest 6, GestureBandTest 2, HomeActionsTest 4, HomeLayoutTest 12, LaunchGateTest 4, LaunchLogTest 7, LayoutCodecTest 7, LayoutRepairTest 10, LibraryBuilderTest 18, LibraryTilesTest 17, OwnAppsTest 2, SearchRankerTest 6, SeederTest 6, SnapshotGuardTest 5, UsageScorerTest 4. Final gate `./gradlew --offline :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease` rc 0.
+
+## What the tester must know
+1. Test Shelf as a standalone app: One UI Home (Pixel launcher on the emulator) stays home. Setting Shelf as home turns on seeding and the dock rule for that process (`homeInUse`).
+2. The release APK is not debuggable: `run-as`, `shelf.fault` and the `ShelfExport` log lines need the debug APK. Debug and release share the debug key, so `install -r` swaps them and keeps the data.
+3. Scripts: `tmp/build-c/dev.sh [test] [fresh] [home]` (build debug, install; `home` also sets Shelf as home), `tmp/build-c/restore.sh` (teardown), `tmp/build-c/g.sh` (gestures with holds).
+4. On the emulator a work profile is `pm create-user --profileOf 0 --managed ShelfWork`; pause it from the Quick Settings "Work apps" tile (page 3).
+5. The QS tile must be tapped, not clicked with `cmd statusbar click-tile`, after a force-stop.
+6. Files: `/data/user/0/com.markfoundry.shelf/files/` (layout.txt, overrides.txt, launches.txt, any .bad) and `shared_prefs/shelf.xml`. To write test files use `adb exec-in "run-as com.markfoundry.shelf sh -c 'cat > files/<name>'" < file` (a plain `run-as sh -c` redirect runs in the outer shell).
+
+## Artefacts (Run C)
+- Source snapshot: `tmp/snap-M6/` (no build/, .gradle/, .kotlin/, tmp/).
+- Release APK: `tmp/shelf-final-release.apk`, 257216 bytes (versionName 0.1.0, target 36, min 30, not debuggable). aapt2: exactly the three permissions; `tools/check-release-permissions.sh` OK; `apksigner verify` passes (v2, one signer, the debug key).
+
+## Emulator state at the end of Run C
+Restored with `tmp/build-c/restore.sh` and checked live: home resolves to `com.google.android.apps.nexuslauncher/.NexusLauncherActivity`, only user 0 (work user 12 removed), third-party packages are exactly `com.markfoundry.keyboard`, `com.priyanshu.tideline`, `in.stax.stax` (all 60 stubs and `com.markfoundry.shelf` uninstalled), the App Library tile removed from Quick Settings, night mode no, font_scale 1.0, gestural nav overlay only, animator_duration_scale 1, always_finish_activities untouched (null), `/sdcard/ui.xml` removed. Stub APK builds stay cached in `tmp/stubs/`.
