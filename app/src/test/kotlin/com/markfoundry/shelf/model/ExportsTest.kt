@@ -71,6 +71,13 @@ class ExportsTest {
         assertEquals(listOf(bank), Exports.filter(list, "  BANK  zz "))
         assertEquals(listOf(oddWork), Exports.filter(list, "odd work"))
         assertEquals(listOf(mail), Exports.filter(list, "override"))
+        // The reason as the rows show it (Opus m1, Fable M6 finding 6).
+        assertEquals(listOf(mail), Exports.filter(list, "choice"))
+        assertEquals(listOf(mail), Exports.filter(list, "Your Choice"))
+        assertEquals(listOf(odd, oddWork), Exports.filter(list, "no rule"))
+        assertEquals("your choice", Exports.how(mail))
+        assertEquals("no rule matched", Exports.how(odd))
+        assertEquals("keyword: bank*", Exports.how(bank))
         assertEquals(list, Exports.filter(list, "   "))
         assertEquals(emptyList<AppEntry>(), Exports.filter(list, "nothing-like-this"))
     }

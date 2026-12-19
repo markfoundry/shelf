@@ -121,6 +121,69 @@ class LibraryTilesTest {
         assertEquals(listOf("other"), ids(split).drop(1))
     }
 
+    // ---- the owner's choice always shows (Fable M6 finding 1) ----
+
+    @Test fun anOverrideIntoAOneAppCategoryShowsThatFolder() {
+        val social = (1..3).map { app("s.app$it", "Social $it", Category.SOCIAL) }
+        val picked = app("x.study", "Study", Category.EDUCATION).copy(reason = "override")
+        val auto = app("x.game", "Game", Category.GAMES).copy(reason = "keyword: game*")
+        val s = build(social + picked + auto, LibraryOptions(orderByUse = false, minFolder = 2))
+        assertEquals(listOf("social", "education", "other"), ids(s).drop(1))
+        assertEquals(listOf(picked), tile(s, "education").apps)
+        // The automatic one-app folder still folds into Other.
+        assertEquals(listOf(auto), tile(s, "other").apps)
+        // The picker and the Uncategorised tab agree: placed, by the owner.
+        assertTrue(picked.isOverride)
+        assertFalse(auto.isOverride)
+        assertFalse(Exports.uncategorised(s.apps()).contains(picked))
+        // Reset to automatic (back in Other with no rule): the folder goes again.
+        val reset = picked.copy(category = Category.OTHER, reason = "other")
+        assertNull(build(social + reset + auto, LibraryOptions(orderByUse = false, minFolder = 2)).tiles.firstOrNull { it.id == "education" })
+    }
+
+    @Test fun anOverrideIntoFinanceKeepsTheMergedFolder() {
+        val bank = app("f.bank", "Bank", Category.FINANCE).copy(reason = "override")
+        val mail = app("p.mail", "Mail", Category.PRODUCTIVITY)
+        val social = (1..3).map { app("s.app$it", "Social $it", Category.SOCIAL) }
+        val s = build(social + bank + mail, LibraryOptions(orderByUse = false, mergeFinance = true, minFolder = 3))
+        assertEquals(listOf("social", "productivity"), ids(s).drop(1))
+        assertEquals(listOf(bank, mail), tile(s, "productivity").apps)
+    }
+
+    private fun LibraryState.apps() = tiles.flatMap { it.apps }.distinct()
+
+    // ---- one A to Z rule on every screen (Opus m5) ----
+
+    @Test fun symbolLabelsGoLastInFoldersAsInAToZ() {
+        val odd = listOf(app("x.bang", "!Bang"), app("x.pw", "1Password"), app("x.smile", "😀 Smile"), app("x.paren", "(beta) Tool"))
+        val letters = listOf(app("x.zed", "Zed"), app("x.alpha", "alpha"), app("x.mid", "Mid"))
+        val s = build(odd + letters, LibraryOptions(orderByUse = false))
+        val other = tile(s, "other").apps
+        assertEquals(listOf("alpha", "Mid", "Zed"), other.take(3).map { it.label })
+        assertEquals(odd.toSet(), other.drop(3).toSet())
+        assertEquals(other.take(3), SearchRanker.azOrder(odd + letters, collator).take(3))
+        assertEquals(odd.toSet(), SearchRanker.azOrder(odd + letters, collator).drop(3).toSet())
+        // A score still wins over the A to Z rule.
+        val scored = build(odd + letters, LibraryOptions(orderByUse = false), scores = mapOf(odd[0].key to 1.0))
+        assertEquals("!Bang", tile(scored, "other").apps.first().label)
+    }
+
+    // ---- Settings toggles keep the daily order (Opus m2) ----
+
+    @Test fun combiningFinanceKeepsTheCachedOrder() {
+        val list = listOf(
+            app("t.a", "Trip", Category.TRAVEL), app("t.b", "Trip 2", Category.TRAVEL),
+            app("f.a", "Bank", Category.FINANCE), app("p.a", "Mail", Category.PRODUCTIVITY),
+            app("g.a", "Game", Category.GAMES), app("g.b", "Game 2", Category.GAMES),
+        )
+        val scores = mapOf(list[0].key to 5.0, list[4].key to 3.0, list[2].key to 1.0)
+        val cached = LibraryBuilder.categoryOrder(list, scores, LibraryOptions(orderByUse = true))
+        fun order(merge: Boolean) = LibraryBuilder.build(list, scores, LibraryOptions(mergeFinance = merge), emptyList(), cached, collator).tiles.map { it.id }.filter { it != "recent" }
+        assertEquals(listOf("travel", "games", "finance", "productivity"), order(false))
+        // Merged: the combined tile takes Productivity's place; nothing else moves.
+        assertEquals(listOf("travel", "games", "productivity"), order(true))
+    }
+
     @Test fun suggestionsAndRecentAreNeverFolded() {
         val one = app("x.only", "Only", Category.GAMES, installed = 1)
         val s = build(listOf(one), LibraryOptions(orderByUse = false, minFolder = 5), suggestions = listOf(one.key))

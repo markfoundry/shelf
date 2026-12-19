@@ -46,15 +46,22 @@ object SearchRanker {
      */
     fun azOrder(apps: List<AppEntry>, collator: Collator = collator()): List<AppEntry> =
         apps.sortedWith { x, y ->
-            (section(x.label) == "#").compareTo(section(y.label) == "#").takeIf { it != 0 }
+            hashLast(x.label, y.label).takeIf { it != 0 }
                 ?: collator.compare(x.label, y.label).takeIf { it != 0 }
                 ?: x.key.packageName.compareTo(y.key.packageName).takeIf { it != 0 }
                 ?: x.key.userSerial.compareTo(y.key.userSerial)
         }
 
+    /**
+     * Labels under "#" (punctuation, emoji, digits, other scripts) after A to Z, the same on every screen: A to Z,
+     * the Categories list, and folders where the scores tie.
+     */
+    fun hashLast(x: String, y: String): Int = (section(x) == "#").compareTo(section(y) == "#")
+
     /** Section letter for the A to Z list: A to Z after removing accents, "#" for everything else. */
     fun section(label: String): String {
-        val c = fold(label.trimStart()).firstOrNull() ?: return "#"
+        // The first few chars are enough for the first letter (a base char and its accents).
+        val c = fold(label.trimStart().take(4)).firstOrNull() ?: return "#"
         return if (c in 'a'..'z') c.uppercaseChar().toString() else "#"
     }
 
@@ -62,5 +69,7 @@ object SearchRanker {
 
     /** Lower case without accents, so "e" finds "Ecole" with an accent. */
     fun fold(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase(Locale.ROOT)
+        Normalizer.normalize(s, Normalizer.Form.NFD).replace(MARKS, "").lowercase(Locale.ROOT)
+
+    private val MARKS = Regex("\\p{Mn}+")
 }

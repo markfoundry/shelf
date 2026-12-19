@@ -81,21 +81,28 @@ object LibraryBuilder {
         return LibraryState(tiles, SearchRanker.azOrder(apps, collator))
     }
 
-    /** Category tiles with fewer than [min] apps move into Other (never Other itself). The apps keep their category. */
+    /**
+     * Category tiles with fewer than [min] apps move into Other (never Other itself). The apps keep their category.
+     * A tile holding an app the owner put there by hand never folds: the choice must show where he put it.
+     */
     fun fold(groups: Map<Category, List<AppEntry>>, min: Int): Map<Category, List<AppEntry>> {
         if (min <= 1) return groups
         val out = LinkedHashMap<Category, List<AppEntry>>()
         val folded = ArrayList<AppEntry>()
         for ((c, members) in groups) {
-            if (c != Category.OTHER && members.size < min) folded += members else out[c] = members
+            if (c != Category.OTHER && members.size < min && members.none { it.isOverride }) folded += members else out[c] = members
         }
         if (folded.isNotEmpty()) out[Category.OTHER] = (out[Category.OTHER] ?: emptyList()) + folded
         return out
     }
 
-    /** Score descending, then label by collator, then package, then profile, then class. Used for tiles and panels. */
+    /**
+     * Score descending, then "#" labels last (as in A to Z), then label by collator, then package, then profile, then
+     * class. Used for tiles and panels.
+     */
     fun comparator(scores: Map<AppKey, Double>, collator: Collator): Comparator<AppEntry> = Comparator { x, y ->
         (scores[y.key] ?: 0.0).compareTo(scores[x.key] ?: 0.0).takeIf { it != 0 }
+            ?: SearchRanker.hashLast(x.label, y.label).takeIf { it != 0 }
             ?: collator.compare(x.label, y.label).takeIf { it != 0 }
             ?: x.key.packageName.compareTo(y.key.packageName).takeIf { it != 0 }
             ?: x.key.userSerial.compareTo(y.key.userSerial).takeIf { it != 0 }

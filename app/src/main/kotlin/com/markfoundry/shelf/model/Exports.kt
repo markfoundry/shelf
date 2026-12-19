@@ -4,6 +4,7 @@ import com.markfoundry.shelf.group.Category
 import com.markfoundry.shelf.group.ExportDevice
 import com.markfoundry.shelf.group.ExportRow
 import com.markfoundry.shelf.group.Exporter
+import com.markfoundry.shelf.group.Layer
 
 /** The three exports of the assignment screen, built from a snapshot. Pure; the screen adds sharing and copying. */
 object Exports {
@@ -35,15 +36,22 @@ object Exports {
 
     /**
      * The "All apps" filter: every word of [query] must appear in the label, the package, the category title or id,
-     * or the reason (accents and case ignored). Keeps the order of [apps].
+     * the reason as shown ([how]) or as stored (accents and case ignored). Keeps the order of [apps].
      */
     fun filter(apps: List<AppEntry>, query: String): List<AppEntry> {
         val words = SearchRanker.fold(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return apps
         return apps.filter { a ->
-            val hay = SearchRanker.fold("${a.label} ${a.key.packageName} ${a.category.title} ${a.category.id} ${a.reason}${if (a.isWork) " work" else ""}")
+            val hay = SearchRanker.fold("${a.label} ${a.key.packageName} ${a.category.title} ${a.category.id} ${how(a)} ${a.reason}${if (a.isWork) " work" else ""}")
             words.all { it in hay }
         }
+    }
+
+    /** How the app was placed, as the Categories rows show it. */
+    fun how(a: AppEntry): String = when {
+        a.isOverride -> "your choice"
+        a.reason == Layer.OTHER.id -> "no rule matched"
+        else -> a.reason
     }
 
     /** The "Uncategorised" tab: apps no layer could place (not the ones a small folder moved into Other). */

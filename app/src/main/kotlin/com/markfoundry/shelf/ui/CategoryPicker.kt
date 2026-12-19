@@ -13,15 +13,13 @@ object CategoryPicker {
         val items = ArrayList<PopupMenuView.Item>()
         items += PopupMenuView.Item(header(app), header = true)
         for (c in Category.entries) if (c != Category.OTHER) items += PopupMenuView.Item(c.title, current = c == app.category) { pick(c) }
-        if (isOverride(app)) items += PopupMenuView.Item("Reset to automatic") { pick(null) }
+        if (app.isOverride) items += PopupMenuView.Item("Reset to automatic") { pick(null) }
         return items
     }
 
-    fun isOverride(app: AppEntry) = app.reason == "override" || app.reason.startsWith("override:")
-
     /** "WhatsApp" then "Now in Social, your choice" or "Now in Other, automatic". Reasons are on the Categories screen. */
     fun header(app: AppEntry): String {
-        val how = if (isOverride(app)) "your choice" else "automatic"
+        val how = if (app.isOverride) "your choice" else "automatic"
         return "${app.label}\nNow in ${app.category.title}, $how"
     }
 }

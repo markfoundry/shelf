@@ -442,7 +442,7 @@ class AssignActivity : Activity() {
                 field = value
                 line1 = null
                 line2 = null
-                contentDescription = value?.let { "${it.label}${if (it.isWork) ", work" else ""}. ${it.category.title}. ${how(it)}" }
+                contentDescription = value?.let { "${it.label}${if (it.isWork) ", work" else ""}. ${it.category.title}. ${Exports.how(it)}" }
                 invalidate()
             }
         private val painter = IconPainter(icons, theme, this)
@@ -488,7 +488,7 @@ class AssignActivity : Activity() {
             val x = side + iconSize + theme.dp(14f)
             val w = width - x - side
             val t1 = line1 ?: TextUtils.ellipsize(if (a.isWork) "${a.label} (work)" else a.label, labelPaint, w, TextUtils.TruncateAt.END).also { line1 = it }
-            val t2 = line2 ?: TextUtils.ellipsize("${a.category.title}, ${how(a)}", subPaint, w, TextUtils.TruncateAt.END).also { line2 = it }
+            val t2 = line2 ?: TextUtils.ellipsize("${a.category.title}, ${Exports.how(a)}", subPaint, w, TextUtils.TruncateAt.END).also { line2 = it }
             val h1 = labelPaint.fontMetrics.let { it.descent - it.ascent }
             val h2 = subPaint.fontMetrics.let { it.descent - it.ascent }
             val y0 = (height - h1 - h2 - theme.dp(2f)) / 2f
@@ -496,12 +496,6 @@ class AssignActivity : Activity() {
             c.drawText(t2, 0, t2.length, x, y0 + h1 + theme.dp(2f) - subPaint.fontMetrics.ascent, subPaint)
             c.drawRect(x, height - theme.dp(0.5f), width.toFloat(), height.toFloat(), sep)
         }
-    }
-
-    private fun how(a: AppEntry) = when {
-        CategoryPicker.isOverride(a) -> "your choice"
-        a.reason == "other" -> "no rule matched"
-        else -> a.reason
     }
 
     companion object {
