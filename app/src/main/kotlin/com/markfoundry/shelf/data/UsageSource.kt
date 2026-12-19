@@ -21,7 +21,7 @@ import com.markfoundry.shelf.model.UsageEvent
 class UsageSource(context: Context) {
     private val app = context.applicationContext
 
-    // Deprecated on API 36 but still the documented check for usage access; guarded, so a removal reads as "off".
+    // Deprecated on API 36 but still the documented check for usage access; guarded, so a removal reads as off.
     @Suppress("DEPRECATION")
     fun hasAccess(): Boolean = try {
         val ops = app.getSystemService(AppOpsManager::class.java)
@@ -32,6 +32,10 @@ class UsageSource(context: Context) {
             else -> false
         }
     } catch (e: RuntimeException) {
+        Log.w(TAG, "UsageSource.hasAccess: failed", e)
+        false
+    } catch (e: LinkageError) {
+        // A method removed on a newer Android: read as no access, never stop the snapshot.
         Log.w(TAG, "UsageSource.hasAccess: failed", e)
         false
     }
@@ -51,6 +55,9 @@ class UsageSource(context: Context) {
             }
             out
         } catch (e: RuntimeException) {
+            Log.w(TAG, "UsageSource.events: failed", e)
+            null
+        } catch (e: LinkageError) {
             Log.w(TAG, "UsageSource.events: failed", e)
             null
         }

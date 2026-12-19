@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -22,10 +23,13 @@ import com.markfoundry.shelf.model.AppKey
 import com.markfoundry.shelf.model.HomeLayout
 import com.markfoundry.shelf.model.Slot
 import com.markfoundry.shelf.model.Snapshot
+import com.markfoundry.shelf.model.SnapshotGuard
 import com.markfoundry.shelf.ui.Bars
 import com.markfoundry.shelf.ui.DockView
 import com.markfoundry.shelf.ui.DragController
 import com.markfoundry.shelf.ui.DragLayer
+import com.markfoundry.shelf.ui.GestureEdges
+import com.markfoundry.shelf.ui.GuardLayout
 import com.markfoundry.shelf.ui.HomeGeometry
 import com.markfoundry.shelf.ui.HomePageView
 import com.markfoundry.shelf.ui.IconView
@@ -34,6 +38,8 @@ import com.markfoundry.shelf.ui.PageDots
 import com.markfoundry.shelf.ui.PagerLayout
 import com.markfoundry.shelf.ui.PopupMenuView
 import com.markfoundry.shelf.ui.Theme
+import com.markfoundry.shelf.ui.TopScrimView
+import com.markfoundry.shelf.ui.WallpaperTone
 import com.markfoundry.shelf.ui.library.IconHolder
 import com.markfoundry.shelf.ui.library.LibraryController
 import com.markfoundry.shelf.ui.library.ScrimView
@@ -54,6 +60,8 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     private lateinit var library: LibraryController
     private lateinit var theme: Theme
     private lateinit var scrim: ScrimView
+    private lateinit var topScrim: TopScrimView
+    private lateinit var tone: WallpaperTone
     private lateinit var drag: DragController
     private val pages = ArrayList<HomePageView>()
     override var geometry: HomeGeometry? = null
@@ -62,6 +70,7 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     private var started = false
     private var lightBars: Boolean? = null
     private var snapshot: Snapshot = Snapshot.EMPTY
+    private val homeGuard = SnapshotGuard()
     /** The layout on screen: the snapshot's, or the result of a drop until the next snapshot arrives. */
     private var shown: HomeLayout = HomeLayout()
     /** An empty page added past the last one during a drag. */
@@ -87,7 +96,10 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         super.onCreate(savedInstanceState)
         shelf = ShelfApp.of(this)
         Insets.edgeToEdge(this)
-        build(page = 0)
+        tone = WallpaperTone(this) { rebuild() }
+        // Re-created within seconds (a navigation mode change): stay on the same page.
+        val recent = SystemClock.uptimeMillis() - shelf.lastHomePageAt < RECREATE_MS
+        build(page = if (recent) shelf.lastHomePage else 0)
         if (Build.VERSION.SDK_INT >= 33) {
             val cb = OnBackInvokedCallback { handleBack() }
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
@@ -95,12 +107,13 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         }
         shelf.repository.addListener(listener)
         shelf.icons.addListener(iconListener)
+        shelf.repository.useHome()
         debugIntent(intent)
     }
 
     /** Builds every view for the current configuration; also used after a light/dark or font change. */
     private fun build(page: Int) {
-        theme = Theme(this)
+        theme = Theme(this, tone.darkText)
         root = DragLayer(this)
         val overlays = FrameLayout(this)
         library = LibraryController(this, theme, overlays, homeActions = true)
@@ -135,6 +148,7 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
             override fun onSwipeUp() = openLibrary()
         }
         scrim = ScrimView(this, theme)
+        topScrim = TopScrimView(this, theme)
         library.page.scrimFraction = 0f
         dots = PageDots(this, theme)
         dock = DockView(this, theme, shelf.icons, this)
@@ -142,12 +156,14 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         root.drag = drag
         val match = ViewGroup.LayoutParams.MATCH_PARENT
         root.addView(scrim, match, match)
+        root.addView(topScrim, match, match)
         root.addView(pager, match, match)
         root.addView(dots, match, match)
         root.addView(dock, match, match)
         root.addView(overlays, match, match)
         Insets.listen(root) { b ->
             bars = b
+            topScrim.barTop = b.top
             library.setBars(b)
             pager.topGuard = b.top
             pager.bottomGuard = maxOf(b.bottom, b.gestureBottom)
@@ -156,9 +172,15 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) root.post { relayoutHome() }
         }
-        setContentView(root)
+        // A view bug on new data shows the last good snapshot instead of crashing the home app.
+        val guarded = GuardLayout(this, onDrawn = {
+            homeGuard.drawn()
+            library.onDrawn()
+        }) { onViewFault() }
+        guarded.addView(root, match, match)
+        setContentView(guarded)
         lightBars = null
-        render(shelf.repository.snapshot, force = true)
+        homeGuard.offer(shelf.repository.snapshot)?.let { render(it, force = true) }
         pager.snapTo(page, animate = false)
         scrim.fraction = if (page == libraryIndex) 1f else 0f
         updateBars()
@@ -181,7 +203,14 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     // ---- snapshots ----
 
     private fun onSnapshot(s: Snapshot) {
-        render(s, force = false)
+        homeGuard.offer(s)?.let { render(it, force = false) }
+    }
+
+    private fun onViewFault() {
+        drag.cancel()
+        library.onFault()
+        render(homeGuard.fault(), force = true)
+        Log.w("Shelf", "HomeActivity.onViewFault: back to v${snapshot.version} after ${homeGuard.faults} faults")
     }
 
     /** Home views follow the snapshot, except while a drag runs (the drag ends by showing the real layout). */
@@ -242,12 +271,13 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     }
 
     /**
-     * On home the left and right edges belong to the pager (page swipes, drag edge-hold), not to the Back gesture.
-     * With search, a panel or a menu open, Back works from the edges again.
+     * On home and the Library page the left and right edge strips belong to the pager (page swipes, drag edge-hold),
+     * not to the Back gesture. With search, a panel or a menu open, Back works from the edges again.
      */
     private fun updateGestureExclusion() {
         val open = library.isOverlayOpen || library.isMenuOpen
-        root.systemGestureExclusionRects = if (open || root.width == 0) emptyList() else listOf(Rect(0, 0, root.width, root.height))
+        val bottom = root.height - maxOf(bars.bottom, bars.gestureBottom)
+        root.systemGestureExclusionRects = if (open) emptyList() else GestureEdges.strips(root.width, bars.top, bottom, bars)
     }
 
     /** The dock and dots fade out as the Library comes in or the search covers home; hidden, they take no touches. */
@@ -255,6 +285,7 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         val a = (1f - libraryFraction) * veil
         dock.alpha = a
         dots.alpha = a
+        topScrim.alpha = a
         for (p in pages) p.alpha = veil
         val vis = if (a <= 0.001f) View.INVISIBLE else View.VISIBLE
         if (dock.visibility != vis) dock.visibility = vis
@@ -278,10 +309,10 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         }
     }
 
-    /** Dark bar icons only over the light Library scrim or a light overlay. */
+    /** Over the Library or an overlay: dark bar icons in light mode. On home: dark only over a light wallpaper. */
     private fun updateBars() {
         val onLibrary = library.isOverlayOpen || scrim.fraction > 0.5f
-        val light = onLibrary && !theme.night
+        val light = if (onLibrary) !theme.night else theme.wallDark
         if (light != lightBars) {
             lightBars = light
             Insets.applyBarAppearance(this, light)
@@ -312,7 +343,7 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         items += PopupMenuView.Item("Remove from Home", destructive = true) { shelf.repository.removeFromHome(app.key) }
         items += library.appInfoItem(app)
         library.uninstallItem(app)?.let { items += it }
-        library.showMenu(v.menuAnchor(), items)
+        library.showMenu(v.menuAnchor(), items, library.liftFor(app, v.iconOnScreen()))
     }
 
     override fun onIconDragStart(v: IconView, rawX: Float, rawY: Float, downRawX: Float, downRawY: Float) {
@@ -407,6 +438,8 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
         shelf.repository.reloadIfStale()
         libraryVisible = null
         setLibraryVisible(pager.currentPage == libraryIndex)
+        // Last: a wallpaper changed while stopped rebuilds the views (which starts the new controller).
+        tone.start()
     }
 
     override fun onResume() {
@@ -418,6 +451,7 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     override fun onStop() {
         super.onStop()
         started = false
+        tone.stop()
         drag.cancel()
         library.closeAll(animated = false)
         library.stop()
@@ -468,6 +502,11 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        rebuild()
+    }
+
+    /** New theme (light/dark, font size, wallpaper tone): close what is open and build the views again. */
+    private fun rebuild() {
         val page = pager.currentPage
         veilAnim?.cancel()
         drag.cancel()
@@ -477,6 +516,9 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     }
 
     override fun onDestroy() {
+        shelf.lastHomePage = pager.currentPage
+        shelf.lastHomePageAt = SystemClock.uptimeMillis()
+        tone.stop()
         shelf.repository.removeListener(listener)
         shelf.icons.removeListener(iconListener)
         library.stop()
@@ -487,5 +529,7 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     private companion object {
         /** A pull of a quarter of the screen (or a fling) opens the search. */
         const val PULL_COMMIT = 0.25f
+        /** A re-create this soon after a destroy keeps the page. */
+        const val RECREATE_MS = 10_000L
     }
 }

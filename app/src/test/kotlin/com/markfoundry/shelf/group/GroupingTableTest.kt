@@ -59,6 +59,12 @@ class GroupingTableTest {
         assertEquals(listOf("line 2: unknown category 'money'"), errorsOf("version 1\nk money cash"))
     }
 
+    @Test fun rejectsABareStarKeyword() {
+        // "*" alone would match every word of every app.
+        assertEquals(listOf("line 2: a keyword needs letters before '*'"), errorsOf("version 1\nk finance bank* *"))
+        assertEquals(listOf("line 2: a keyword needs letters before '*'"), errorsOf("version 1\nk social **"))
+    }
+
     @Test fun rejectsDuplicateExactAndPrefixKeys() {
         val errs = errorsOf("version 1\np a.b social\np a.b finance\nx a. games\nx a. other")
         assertEquals(listOf("line 3: duplicate p key 'a.b'", "line 5: duplicate x key 'a.'"), errs)

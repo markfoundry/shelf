@@ -93,12 +93,13 @@ object LibraryBuilder {
         return out
     }
 
-    /** Score descending, then label by collator, then package, then profile. Used for tiles and panels. */
+    /** Score descending, then label by collator, then package, then profile, then class. Used for tiles and panels. */
     fun comparator(scores: Map<AppKey, Double>, collator: Collator): Comparator<AppEntry> = Comparator { x, y ->
         (scores[y.key] ?: 0.0).compareTo(scores[x.key] ?: 0.0).takeIf { it != 0 }
             ?: collator.compare(x.label, y.label).takeIf { it != 0 }
             ?: x.key.packageName.compareTo(y.key.packageName).takeIf { it != 0 }
-            ?: x.key.userSerial.compareTo(y.key.userSerial)
+            ?: x.key.userSerial.compareTo(y.key.userSerial).takeIf { it != 0 }
+            ?: x.key.className.compareTo(y.key.className)
     }
 
     /** The 12 newest personal non-system apps, newest first. */

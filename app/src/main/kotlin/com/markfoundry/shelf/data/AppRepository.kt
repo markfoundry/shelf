@@ -27,13 +27,18 @@ import com.markfoundry.shelf.group.GroupingTable
 import com.markfoundry.shelf.group.Overrides
 import com.markfoundry.shelf.model.AppEntry
 import com.markfoundry.shelf.model.AppKey
+import com.markfoundry.shelf.model.Fate
+import com.markfoundry.shelf.model.HomeActions
 import com.markfoundry.shelf.model.HomeLayout
 import com.markfoundry.shelf.model.Launch
 import com.markfoundry.shelf.model.LaunchLog
 import com.markfoundry.shelf.model.LayoutCodec
+import com.markfoundry.shelf.model.LayoutRepair
 import com.markfoundry.shelf.model.LibraryBuilder
 import com.markfoundry.shelf.model.LibraryOptions
 import com.markfoundry.shelf.model.OwnApps
+import com.markfoundry.shelf.model.PackageState
+import com.markfoundry.shelf.model.ProfileState
 import com.markfoundry.shelf.model.Seeder
 import com.markfoundry.shelf.model.Slot
 import com.markfoundry.shelf.model.Snapshot
@@ -94,10 +99,15 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
     private var ownerSerial = 0L
     /** Profiles whose app list failed to load in the last full load: their home entries are never dropped. */
     private var failedSerials: Set<Long> = emptySet()
+    /** Packages (and profile serials) with an entry that threw while loading: their home entries are kept. */
+    private val skipped = HashSet<Pair<String, Long>>()
+    private var retries = 0
     private var loadedAt = 0L
     private var version = 0
     private var libraryOnScreen = false
     private var pendingForce = false
+    /** Shelf's own home screen has been shown in this process (Shelf is used as the home app). */
+    private var homeInUse = false
 
     private val debug = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     private val reloadRunnable = Runnable { safe("loadApps") { loadApps() } }
@@ -112,10 +122,13 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
     /** Per-package changes, delivered on the model thread. Each one rebuilds the snapshot (debounced). */
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) = safe("onPackageRemoved") { removePackage(packageName, user) }
-        override fun onPackageAdded(packageName: String, user: UserHandle) = safe("onPackageAdded") { loadPackage(packageName, user) }
+        override fun onPackageAdded(packageName: String, user: UserHandle) = safe("onPackageAdded") {
+            loadPackage(packageName, user, repair = true)
+            addNewToHome(packageName, user)
+        }
         override fun onPackageChanged(packageName: String, user: UserHandle) = safe("onPackageChanged") {
             // Icons re-render only after the new LauncherActivityInfo is in place (the old one points at the old APK).
-            loadPackage(packageName, user)
+            loadPackage(packageName, user, repair = true)
             onIconsStale(packageName, profiles.serialOf(user))
         }
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) =
@@ -144,19 +157,15 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
     }
 
     init {
-        post("init") {
-            loadStatic()
-            loadApps()
-            try {
-                launcherApps?.registerCallback(callback, model)
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "AppRepository.init: registerCallback failed", e)
-            }
-            registerReceiver()
-        }
+        // Separate steps: one that fails must not stop the others (an empty Home forever).
+        post("init.loadStatic") { loadStatic() }
+        post("init.loadApps") { loadApps() }
+        post("init.registerCallback") { launcherApps?.registerCallback(callback, model) }
+        post("init.registerReceiver") { registerReceiver() }
     }
 
     fun addListener(l: Listener) {
+        if (l in listeners) return
         listeners += l
         val s = snapshot
         if (s.version > 0) main.post { if (l in listeners) deliver(l, s) }
@@ -209,14 +218,55 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         publish()
     }
 
+    /** Settings: category tiles by use or fixed. The order is recomputed at once, not at the next 04:00. */
+    fun setOrderByUse(on: Boolean) = post("setOrderByUse") {
+        prefs.orderByUse = on
+        options = options.copy(orderByUse = on)
+        resetOrder()
+        publish()
+    }
+
+    /** Settings: "Combine Finance with Productivity". */
+    fun setMergeFinance(on: Boolean) = post("setMergeFinance") {
+        prefs.mergeFinance = on
+        options = options.copy(mergeFinance = on)
+        resetOrder()
+        publish()
+    }
+
+    private fun resetOrder() {
+        categoryOrder = emptyList()
+        orderAt = 0L
+    }
+
     // ---- home edits: one op each, applied to the current layout on the model thread and written at once ----
 
     /** A drop: [shown] counts only the icons the views show (entries of a paused profile are hidden). */
-    fun moveOnHome(key: AppKey, shown: Slot) = edit("moveOnHome") { l -> l.move(key, l.fullSlot(key, shown) { infos.containsKey(it) }) }
+    fun moveOnHome(key: AppKey, shown: Slot) = edit("moveOnHome") { l ->
+        // An app removed mid-drag must not be written back.
+        if (!infos.containsKey(key)) l else l.move(key, l.fullSlot(key, shown) { infos.containsKey(it) })
+    }
 
     fun addToHome(key: AppKey) = edit("addToHome") { l -> if (infos.containsKey(key) && !OwnApps.isOwn(key, selfPkg)) l.append(key) else l }
 
     fun removeFromHome(key: AppKey) = edit("removeFromHome") { l -> l.remove(key).cleanup() }
+
+    /** Settings: every personal app not on home yet goes to the end, A to Z. Work apps stay in the Work tile. */
+    fun addAllToHome() = edit("addAllToHome") { l -> HomeActions.addAll(l, apps, selfPkg) }
+
+    /** Settings: the first-run layout again. The old one is kept as layout.txt.prev. */
+    fun resetHome() = post("resetHome") {
+        layout?.let { store.write(LAYOUT_PREV, LayoutCodec.encode(it)) }
+        layout = null
+        seedIfNeeded()
+        if (layout == null) {
+            layout = HomeLayout()
+            writeLayout()
+        }
+        forceSuggestions = true
+        Log.i(TAG, "AppRepository.resetHome: done")
+        publish()
+    }
 
     /** Change category: an override for the package (every profile), or back to automatic with null. */
     fun setCategory(packageName: String, category: Category?) = post("setCategory") {
@@ -225,6 +275,25 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         apps = apps.map { if (it.key.packageName == packageName) regroup(it) else it }
         Log.i(TAG, "AppRepository.setCategory: $packageName -> ${category?.id ?: "automatic"}")
         publish()
+    }
+
+    /**
+     * HomeActivity is up: Shelf is used as the home app. Only then is a first-run layout seeded and the dock left out
+     * of Suggestions (as a standalone App Library, Shelf's dock is not on screen; One UI's dock is).
+     */
+    fun useHome() = post("useHome") {
+        if (homeInUse) return@post
+        homeInUse = true
+        if (apps.isNotEmpty()) seedIfNeeded()
+        forceSuggestions = true
+        publish()
+    }
+
+    /** The apps with their installer filled in (for the exports), computed on the model thread, delivered on main. */
+    fun withInstallers(apps: List<AppEntry>, done: (List<AppEntry>) -> Unit) = post("withInstallers") {
+        val cache = HashMap<String, String?>()
+        val out = apps.map { a -> a.copy(facts = a.facts.copy(installer = cache.getOrPut(a.key.packageName) { installerOf(a.key.packageName) })) }
+        main.post { done(out) }
     }
 
     /** Debug builds only: recompute Suggestions, usage and the tile order now (check 9 skips the 10 minutes). */
@@ -256,11 +325,14 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         model.post { safe(name, block) }
     }
 
-    /** A crash on the model thread would take Home down with it: log and carry on. */
+    /** A crash on the model thread would take Home down with it: log and carry on with the last good state. */
     private inline fun safe(name: String, block: () -> Unit) {
         try {
             block()
-        } catch (e: RuntimeException) {
+        } catch (e: Exception) {
+            Log.e(TAG, "AppRepository.$name: failed", e)
+        } catch (e: LinkageError) {
+            // A method missing on this Android version.
             Log.e(TAG, "AppRepository.$name: failed", e)
         }
     }
@@ -313,20 +385,22 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         overrides = readOrQuarantine(OVERRIDES, Overrides()) { Overrides.decode(it) }
         launches = ArrayList(readOrQuarantine(LAUNCHES, emptyList()) { LaunchLog.decode(it) })
         launchLines = launches.size
-        if (store.read(LAUNCHES) == null) store.write(LAUNCHES, LaunchLog.encode(emptyList()))
+        if (!store.exists(LAUNCHES)) store.write(LAUNCHES, LaunchLog.encode(emptyList()))
         layout = readOrQuarantine<HomeLayout?>(LAYOUT, null) { LayoutCodec.decode(it) }
         val (order, at) = prefs.categoryOrder()
         categoryOrder = order
         orderAt = at
         ownerSerial = profiles.serialOf(Process.myUserHandle())
-        options = options.copy(seed = seed, minFolder = prefs.minFolder)
+        options = options.copy(seed = seed, minFolder = prefs.minFolder, orderByUse = prefs.orderByUse, mergeFinance = prefs.mergeFinance)
     }
 
     private fun <T> readOrQuarantine(name: String, empty: T, decode: (String) -> T): T {
-        val text = store.read(name) ?: return empty
         return try {
+            val text = store.read(name) ?: return empty
             decode(text)
-        } catch (e: IllegalArgumentException) {
+        } catch (e: Exception) {
+            // A read error or any decoder failure (bad version, garbage, a bug) sets the file aside, so nothing
+            // writes over it; Shelf starts fresh.
             Log.w(TAG, "AppRepository.readOrQuarantine: $name is corrupt", e)
             store.quarantine(name)
             empty
@@ -335,7 +409,9 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
 
     private fun loadApps() {
         val la = launcherApps ?: return
+        val t0 = SystemClock.uptimeMillis()
         signals = SignalCollector.collect(app.packageManager)
+        val t1 = SystemClock.uptimeMillis()
         val out = ArrayList<AppEntry>()
         val seen = HashMap<AppKey, LauncherActivityInfo>()
         val failed = HashSet<Long>()
@@ -345,6 +421,7 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
             Log.w(TAG, "AppRepository.loadApps: getProfiles failed", e)
             listOf(Process.myUserHandle())
         }
+        skipped.clear()
         for (user in users) {
             val p = profileOf(user)
             val list = try {
@@ -352,10 +429,12 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
             } catch (e: RuntimeException) {
                 Log.w(TAG, "AppRepository.loadApps: getActivityList failed for serial=${p.serial}", e)
                 failed += p.serial
+                // Keep what was loaded before for this profile.
+                for (old in apps) if (old.key.userSerial == p.serial) infos[old.key]?.let { seen[old.key] = it; out += old }
                 emptyList()
             }
             for (info in list) {
-                val e = entryFor(info, p) ?: continue
+                val e = guardedEntry(info, p) ?: continue
                 if (e.key in seen) continue
                 seen[e.key] = info
                 out += e
@@ -370,14 +449,21 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         apps = out
         failedSerials = failed
         loadedAt = SystemClock.elapsedRealtime()
-        seedIfNeeded()
-        pruneLayout()
+        // A failed profile is tried again a few times; reloadIfStale covers the rest.
+        if (failed.isEmpty()) retries = 0 else if (retries++ < MAX_RETRIES) model.postDelayed(reloadRunnable, RETRY_MS)
+        val t2 = SystemClock.uptimeMillis()
+        if (homeInUse) seedIfNeeded()
+        repairLayout(full = true)
         // A new app list may hold new apps: refresh caches unless the Library is on screen.
         publish(forceCaches = !libraryOnScreen)
+        if (debug) Log.d(TAG, "AppRepository.loadApps: signals ${t1 - t0} ms, entries ${t2 - t1} ms, seed+publish ${SystemClock.uptimeMillis() - t2} ms, ${out.size} apps, at ${t0 - android.os.Process.getStartUptimeMillis()} ms after start")
     }
 
-    /** One package in one profile changed: replace just its entries. */
-    private fun loadPackage(pkg: String, user: UserHandle) {
+    /**
+     * One package in one profile changed: replace just its entries. With [repair], home entries of the package that
+     * are no longer loaded move to its current main entry (never dropped here, see [LayoutRepair.fate]).
+     */
+    private fun loadPackage(pkg: String, user: UserHandle, repair: Boolean = false) {
         val la = launcherApps ?: return
         val p = profileOf(user)
         val list = try {
@@ -388,11 +474,13 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         }
         if (list.isNotEmpty() && p.serial == ownerSerial) signals = signals - pkg + (pkg to (SignalCollector.collect(app.packageManager, pkg)[pkg] ?: emptySet()))
         val fresh = LinkedHashMap<AppKey, Pair<AppEntry, LauncherActivityInfo>>()
-        for (info in list) entryFor(info, p)?.let { e -> fresh.putIfAbsent(e.key, e to info) }
+        skipped -= pkg to p.serial
+        for (info in list) guardedEntry(info, p)?.let { e -> fresh.putIfAbsent(e.key, e to info) }
         dropEntries(pkg, p.serial)
         for ((k, v) in fresh) infos[k] = v.second
         apps = apps + fresh.values.map { it.first }
         Log.i(TAG, "AppRepository.loadPackage: $pkg serial=${p.serial} entries=${fresh.size}")
+        if (repair) repairLayout(full = false) { it.packageName == pkg && it.userSerial == p.serial }
         schedulePublish(force = true)
     }
 
@@ -400,7 +488,7 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         val serial = profiles.serialOf(user)
         dropEntries(pkg, serial)
         onIconsStale(pkg, serial)
-        val gone = isUninstalled(pkg, user)
+        val gone = packageState(pkg, user) == PackageState.MISSING
         Log.i(TAG, "AppRepository.removePackage: $pkg serial=$serial uninstalled=$gone")
         val l = layout
         if (gone && l != null) {
@@ -413,6 +501,20 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         schedulePublish(force = true)
     }
 
+    /** "New apps go to: Home": a fresh install in the owner profile also lands at the end of the last page. */
+    private fun addNewToHome(pkg: String, user: UserHandle) {
+        if (!prefs.newAppsHome) return
+        val serial = profiles.serialOf(user)
+        val l = layout ?: return
+        val next = HomeActions.addNew(l, apps, pkg, serial, ownerSerial, selfPkg)
+        if (next != l) {
+            layout = next
+            writeLayout()
+            Log.i(TAG, "AppRepository.addNewToHome: $pkg added to home")
+            schedulePublish(force = true)
+        }
+    }
+
     private fun dropEntries(pkg: String, serial: Long) {
         apps = apps.filter { !(it.key.packageName == pkg && it.key.userSerial == serial) }
         infos.keys.removeAll { it.packageName == pkg && it.userSerial == serial }
@@ -421,6 +523,19 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
     private class Profile(val user: UserHandle, val serial: Long, val isWork: Boolean, val paused: Boolean)
 
     private fun profileOf(user: UserHandle) = Profile(user, profiles.serialOf(user), profiles.isWork(user), profiles.isPaused(user))
+
+    /** One odd LauncherActivityInfo must not cost the whole app list: it is skipped. */
+    private fun guardedEntry(info: LauncherActivityInfo, p: Profile): AppEntry? = try {
+        entryFor(info, p)
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "AppRepository.guardedEntry: skipped one entry of serial=${p.serial}", e)
+        try {
+            skipped += info.componentName.packageName to p.serial
+        } catch (e2: RuntimeException) {
+            // no package name either: nothing to protect
+        }
+        null
+    }
 
     /** The entry for one launcher activity, or null for skipped ones (Shelf itself, synthesized "app details"). */
     private fun entryFor(info: LauncherActivityInfo, p: Profile): AppEntry? {
@@ -442,7 +557,8 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
             isGameFlag = ai.flags and ApplicationInfo.FLAG_IS_GAME != 0,
             isSystem = isSystem,
             signals = signals[cn.packageName] ?: emptySet(),
-            installer = installerOf(cn.packageName),
+            // Read only for exports ([withInstallers]): one Binder call per app on every load is not worth it.
+            installer = null,
         )
         val r = GroupingEngine.classify(facts, table, overrides)
         if (debug) Log.d(TAG, "AppRepository.entryFor: group ${cn.packageName} serial=${p.serial} -> ${r.category.id} (${r.reason})")
@@ -514,50 +630,65 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
     }
 
     /**
-     * Drops home entries only when their app is really gone: the profile no longer exists, or the package is not
-     * installed in an available profile. Paused, locked or failed profiles keep every entry. Shelf's own entries go.
+     * Fixes home entries whose launcher entry is not loaded ([LayoutRepair]): a switched alias moves to the
+     * package's current entry; on a [full] reload an uninstalled or disabled app, or a removed profile, is dropped.
+     * Paused, locked or failed profiles keep every entry. Shelf's own entries go. Only keys [inScope] are looked at.
      */
-    private fun pruneLayout() {
+    private fun repairLayout(full: Boolean, inScope: (AppKey) -> Boolean = { true }) {
         val l = layout ?: return
-        val verdict = HashMap<Pair<String, Long>, Boolean>()
-        val next = l.retain { k ->
-            when {
-                OwnApps.isOwn(k, selfPkg) -> false
-                infos.containsKey(k) -> true
-                else -> !verdict.getOrPut(k.packageName to k.userSerial) { isGone(k) }
-            }
+        val loaded = infos.keys
+        val users = HashMap<Long, UserHandle?>()
+        val states = HashMap<Long, ProfileState>()
+        val pkgs = HashMap<Pair<String, Long>, PackageState>()
+        val next = LayoutRepair.repair(l) { k ->
+            val pk = k.packageName to k.userSerial
+            if (!inScope(k) || pk in skipped) return@repair if (OwnApps.isOwn(k, selfPkg)) Fate.Drop else Fate.Keep
+            LayoutRepair.fate(
+                k, selfPkg, loaded, full = full,
+                sibling = { apps.firstOrNull { it.key.packageName == k.packageName && it.key.userSerial == k.userSerial }?.key },
+                profile = { states.getOrPut(k.userSerial) { profileState(k.userSerial, users) } },
+                pkg = { pkgs.getOrPut(pk) { users[k.userSerial]?.let { packageState(k.packageName, it) } ?: PackageState.UNKNOWN } },
+            )
         }
         if (next != l) {
-            Log.i(TAG, "AppRepository.pruneLayout: dropped ${l.keys.size - next.keys.size} entries")
+            Log.i(TAG, "AppRepository.repairLayout: full=$full ${l.keys.size} -> ${next.keys.size} entries")
             layout = next
             writeLayout()
         }
     }
 
-    private fun isGone(k: AppKey): Boolean {
-        if (k.userSerial in failedSerials) return false
+    private fun profileState(serial: Long, users: HashMap<Long, UserHandle?>): ProfileState {
+        if (serial in failedSerials) return ProfileState.ASLEEP
+        val um = app.getSystemService(UserManager::class.java) ?: return ProfileState.ASLEEP
         val user = try {
-            app.getSystemService(UserManager::class.java)?.getUserForSerialNumber(k.userSerial)
+            um.getUserForSerialNumber(serial)
         } catch (e: RuntimeException) {
-            return false
-        } ?: return true
-        if (profiles.isPaused(user)) return false
+            return ProfileState.ASLEEP
+        } ?: return ProfileState.GONE
+        users[serial] = user
+        if (profiles.isPaused(user)) return ProfileState.ASLEEP
         val unlocked = try {
-            app.getSystemService(UserManager::class.java)?.isUserUnlocked(user) ?: false
+            um.isUserUnlocked(user)
         } catch (e: RuntimeException) {
             false
         }
-        return unlocked && isUninstalled(k.packageName, user)
+        return if (unlocked) ProfileState.LIVE else ProfileState.ASLEEP
     }
 
-    /** True only when the system says the package is not installed for [user]. Errors count as installed. */
-    private fun isUninstalled(pkg: String, user: UserHandle): Boolean = try {
-        launcherApps?.getApplicationInfo(pkg, 0, user)
-        false
-    } catch (e: PackageManager.NameNotFoundException) {
-        true
-    } catch (e: RuntimeException) {
-        false
+    /**
+     * Installed, disabled or missing for [user]. Null from the system also means missing (the profile is known to
+     * be available here). Errors count as unknown, which keeps the entry.
+     */
+    private fun packageState(pkg: String, user: UserHandle): PackageState {
+        val la = launcherApps ?: return PackageState.UNKNOWN
+        return try {
+            val ai = la.getApplicationInfo(pkg, 0, user) ?: return PackageState.MISSING
+            if (ai.enabled) PackageState.INSTALLED else PackageState.DISABLED
+        } catch (e: PackageManager.NameNotFoundException) {
+            PackageState.MISSING
+        } catch (e: RuntimeException) {
+            PackageState.UNKNOWN
+        }
     }
 
     // ---- scores, caches, publish ----
@@ -583,7 +714,7 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         refreshUsage(now)
         val scores = UsageScorer.scores(UsageScorer.inputs(launches, usageLaunches, ownerSerial), now, tz)
         val l = layout ?: HomeLayout()
-        options = options.copy(dock = l.dock.toSet())
+        options = options.copy(dock = if (homeInUse) l.dock.toSet() else emptySet())
         val canRefresh = !libraryOnScreen
         val present = infos.keys
         if (LibraryBuilder.suggestionsRefresh(libraryOnScreen, forceCaches || forceSuggestions, suggestionKeys, present, suggestionsAt, now)) {
@@ -597,7 +728,7 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
             prefs.saveCategoryOrder(categoryOrder, now)
         }
         val library = LibraryBuilder.build(apps, scores, options, suggestionKeys, categoryOrder)
-        val snap = Snapshot(apps, library, scores, l, ++version, usageLaunches != null)
+        val snap = Snapshot(apps, library, scores, l, ++version, usageLaunches != null, overrides, tableVersion)
         if (debug) {
             for (t in library.tiles) Log.d(TAG, "AppRepository.publish: v$version tile ${t.id}: ${t.apps.joinToString(", ") { it.label }}")
             Log.d(TAG, "AppRepository.publish: v$version dock=${l.dock.size} pages=${l.pages.map { it.size }} usage=${snap.usageAccess}")
@@ -620,9 +751,12 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         const val OVERRIDES = "overrides.txt"
         const val LAUNCHES = "launches.txt"
         const val LAYOUT = "layout.txt"
+        const val LAYOUT_PREV = "layout.txt.prev"
         /** Class name of the "app details" entries Android adds for apps without a launcher activity. */
         const val SYNTHESIZED_DETAILS = "android.app.AppDetailsActivity"
         private const val STALE_MS = 6 * 3_600_000L
         private const val USAGE_TTL_MS = 5 * 60_000L
+        private const val MAX_RETRIES = 3
+        private const val RETRY_MS = 5_000L
     }
 }

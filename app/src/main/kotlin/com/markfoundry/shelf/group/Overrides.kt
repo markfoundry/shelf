@@ -23,17 +23,19 @@ class Overrides(val byPackage: Map<String, Category> = emptyMap()) {
     companion object {
         const val HEADER = "v1"
 
-        /** Throws IllegalArgumentException on an unknown version or a bad line, so the caller can set the file aside. */
+        /**
+         * Throws IllegalArgumentException on an unknown version, so the caller can set the file aside. A bad line is
+         * skipped: one broken line must not cost every other choice the owner made.
+         */
         fun decode(text: String): Overrides {
             val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
             if (lines.isEmpty()) return Overrides()
-            require(lines[0] == HEADER) { "overrides: unknown version '${lines[0]}'" }
+            require(lines[0] == HEADER) { "overrides: unknown version '${lines[0].take(20)}'" }
             val map = LinkedHashMap<String, Category>()
-            for ((i, line) in lines.drop(1).withIndex()) {
+            for (line in lines.drop(1)) {
                 val f = line.split(Regex("[ \t]+"))
                 val cat = f.getOrNull(2)?.let { Category.fromId(it) }
-                require(f.size == 3 && f[0] == "p" && cat != null) { "overrides: bad line ${i + 2}: '$line'" }
-                map[f[1]] = cat
+                if (f.size == 3 && f[0] == "p" && f[1].isNotEmpty() && cat != null) map[f[1]] = cat
             }
             return Overrides(map)
         }

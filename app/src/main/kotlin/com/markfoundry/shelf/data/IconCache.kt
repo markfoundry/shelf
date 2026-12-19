@@ -34,13 +34,17 @@ class IconCache(context: Context, private val repo: () -> AppRepository) {
     }
     private val pending = HashSet<AppKey>()
     private val stale = HashSet<AppKey>()
+    /** Marked stale while a load was running: that load used the old info, so the key stays stale after it lands. */
+    private val restale = HashSet<AppKey>()
     private val arrived = HashMap<AppKey, Long>()
     private val listeners = ArrayList<Listener>()
     private val generation = AtomicInteger()
     private val threadNo = AtomicInteger()
-    private val exec = Executors.newFixedThreadPool(2) { r ->
+    // The icons are what the Library waits for at a cold start. Background priority (nice 10) would also put the
+    // threads in the background cgroup (small cores), so they run just below the UI thread instead.
+    private val exec = Executors.newFixedThreadPool(THREADS) { r ->
         Thread({
-            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + Process.THREAD_PRIORITY_LESS_FAVORABLE)
             r.run()
         }, "shelf-icons-${threadNo.incrementAndGet()}")
     }
@@ -59,7 +63,7 @@ class IconCache(context: Context, private val repo: () -> AppRepository) {
     }
 
     fun addListener(l: Listener) {
-        listeners += l
+        if (l !in listeners) listeners += l
     }
 
     fun removeListener(l: Listener) {
@@ -73,6 +77,9 @@ class IconCache(context: Context, private val repo: () -> AppRepository) {
         return icon?.bitmap
     }
 
+    /** True when a bitmap (maybe outdated) is ready for [e]. Does not queue anything. */
+    fun has(e: AppEntry): Boolean = lru.get(e.key) != null
+
     /** When the bitmap of [key] first arrived (uptime ms), for the 120 ms fade-in. 0 when unknown. */
     fun arrivedAt(key: AppKey): Long = arrived[key] ?: 0L
 
@@ -81,7 +88,9 @@ class IconCache(context: Context, private val repo: () -> AppRepository) {
 
     /** Marks the icons of a package (null = any) in a profile (null = any) for re-rendering. Any thread. */
     fun invalidate(pkg: String?, serial: Long?) = main.post {
-        for (k in lru.snapshot().keys) if ((pkg == null || k.packageName == pkg) && (serial == null || k.userSerial == serial)) stale += k
+        fun hit(k: AppKey) = (pkg == null || k.packageName == pkg) && (serial == null || k.userSerial == serial)
+        for (k in lru.snapshot().keys) if (hit(k)) stale += k
+        for (k in pending) if (hit(k)) restale += k
         for (l in listeners.toList()) l.onIcon(null)
     }
 
@@ -90,6 +99,7 @@ class IconCache(context: Context, private val repo: () -> AppRepository) {
         lru.evictAll()
         pending.clear()
         stale.clear()
+        restale.clear()
         arrived.clear()
     }
 
@@ -113,7 +123,7 @@ class IconCache(context: Context, private val repo: () -> AppRepository) {
                 if (gen != generation.get()) return@post
                 pending.remove(e.key)
                 if (bmp == null) return@post
-                stale.remove(e.key)
+                if (restale.remove(e.key)) stale += e.key else stale.remove(e.key)
                 lru.put(e.key, Icon(bmp, e.greyed))
                 arrived.putIfAbsent(e.key, SystemClock.uptimeMillis())
                 for (l in listeners.toList()) l.onIcon(e.key)
@@ -123,5 +133,6 @@ class IconCache(context: Context, private val repo: () -> AppRepository) {
 
     private companion object {
         const val MAX_BYTES = 48 * 1024 * 1024
+        val THREADS = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(2, 3)
     }
 }

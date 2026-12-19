@@ -73,6 +73,8 @@ class GroupingTable(
                         when {
                             f.size < 3 -> errors += "line $n: k needs a category and at least one word"
                             cat == null -> errors += "line $n: unknown category '${f[1]}'"
+                            // A bare "*" (or "**") would match every word of every app.
+                            f.drop(2).any { it.trimEnd('*').isEmpty() } -> errors += "line $n: a keyword needs letters before '*'"
                             else -> keywords.getOrPut(cat) { ArrayList() }.addAll(f.drop(2).map { it.lowercase() })
                         }
                     }

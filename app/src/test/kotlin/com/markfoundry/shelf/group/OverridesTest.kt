@@ -28,14 +28,20 @@ class OverridesTest {
         assertEquals(Category.SOCIAL, Overrides.decode("v1\np com.a social\n\n")["com.a"])
     }
 
-    @Test fun unknownVersionOrBadLineThrows() {
-        for (bad in listOf("v2\np\tcom.a\tsocial", "v1\np\tcom.a\tnope", "v1\nx\tcom.a\tsocial", "v1\np\tcom.a")) {
+    @Test fun unknownVersionThrows() {
+        for (bad in listOf("v2\np\tcom.a\tsocial", "\u0000\u0001garbage", "p\tcom.a\tsocial")) {
             try {
                 Overrides.decode(bad)
                 fail("should reject: $bad")
             } catch (e: IllegalArgumentException) {
-                // expected
+                // expected: the caller sets the file aside
             }
         }
+    }
+
+    @Test fun badLinesAreSkippedAndTheGoodOnesKept() {
+        val text = "v1\np\tcom.a\tnope\nx\tcom.b\tsocial\np\tcom.c\np\tcom.good\tfinance\np\tcom.d\tsocial\textra\np\tcom.e\tgames\n"
+        val o = Overrides.decode(text)
+        assertEquals(mapOf("com.good" to Category.FINANCE, "com.e" to Category.GAMES), o.byPackage)
     }
 }

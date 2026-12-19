@@ -127,6 +127,74 @@ class LibraryTilesTest {
         assertEquals(listOf("suggestions", "recent", "other"), ids(s))
     }
 
+    // ---- Work tile and small folders together (owner requests 4 and 5) ----
+
+    @Test fun workAppsNeverCountTowardsAPersonalFolder() {
+        // One personal Finance app and three work Finance apps: the personal folder has 1 app, so it folds.
+        val bank = app("p.bank", "Bank", Category.FINANCE)
+        val work = (1..3).map { app("w.fin$it", "Fin $it", Category.FINANCE, serial = 10) }
+        val social = (1..2).map { app("p.s$it", "S$it", Category.SOCIAL) }
+        val s = build(listOf(bank) + work + social, LibraryOptions(orderByUse = false, minFolder = 2))
+        assertEquals(listOf("work", "social", "other"), ids(s).filter { it != "recent" })
+        assertEquals(listOf(bank), tile(s, "other").apps)
+        assertEquals(3, tile(s, "work").apps.size)
+        // Every app is still in A to Z.
+        assertEquals(6, s.az.size)
+    }
+
+    @Test fun mergedFinanceWithWorkAppsCountsOnlyPersonalOnes() {
+        val bank = app("p.bank", "Bank", Category.FINANCE)
+        val mail = app("p.mail", "Mail", Category.PRODUCTIVITY)
+        val wBank = app("w.bank", "W Bank", Category.FINANCE, serial = 10)
+        val merged = build(listOf(bank, mail, wBank), LibraryOptions(orderByUse = false, mergeFinance = true, minFolder = 2))
+        assertEquals(listOf("work", "productivity"), ids(merged).filter { it != "recent" })
+        assertEquals(listOf(bank, mail), tile(merged, "productivity").apps)
+        assertEquals("Productivity & Finance", tile(merged, "productivity").title)
+        // At 3 the merged folder (2 personal apps) folds, and the work bank stays in Work.
+        val folded = build(listOf(bank, mail, wBank), LibraryOptions(orderByUse = false, mergeFinance = true, minFolder = 3))
+        assertEquals(listOf("work", "other"), ids(folded).filter { it != "recent" })
+        assertEquals(listOf(wBank), tile(folded, "work").apps)
+    }
+
+    @Test fun pausedWorkAppsStayInTheWorkTile() {
+        val p = app("w.a", "A", Category.SOCIAL, serial = 10, paused = true)
+        val s = build(listOf(p, app("p.b", "B", Category.SOCIAL)), LibraryOptions(orderByUse = false, minFolder = 2))
+        assertEquals(listOf(p), tile(s, "work").apps)
+        assertTrue(tile(s, "work").apps.single().isPaused)
+    }
+
+    @Test fun workTileComesFirstWhenThereAreNoSuggestionsOrRecent() {
+        val sysApp = app("p.sys", "Sys", Category.UTILITIES, system = true)
+        val w = app("w.a", "A", Category.SOCIAL, serial = 10)
+        val s = build(listOf(sysApp, w), LibraryOptions(orderByUse = false))
+        assertEquals(listOf("work", "utilities"), ids(s))
+    }
+
+    // ---- Settings effects ----
+
+    @Test fun fixedOrderIgnoresScores() {
+        val t = app("p.t", "T", Category.TRAVEL)
+        val s1 = app("p.s", "S", Category.SOCIAL)
+        val scores = mapOf(t.key to 9.0)
+        assertEquals(Category.TRAVEL, LibraryBuilder.categoryOrder(listOf(t, s1), scores, LibraryOptions(orderByUse = true)).first())
+        assertEquals(Category.SOCIAL, LibraryBuilder.categoryOrder(listOf(t, s1), scores, LibraryOptions(orderByUse = false)).first())
+        assertEquals(Category.OTHER, LibraryBuilder.categoryOrder(listOf(t, s1), scores, LibraryOptions(orderByUse = false)).last())
+    }
+
+    @Test fun layerCountsComeFromTheReasons() {
+        val list = listOf(
+            app("a", "A").copy(reason = "table: a"), app("b", "B").copy(reason = "table: b"),
+            app("c", "C").copy(reason = "keyword: bank*"), app("d", "D").copy(reason = "override"), app("e", "E").copy(reason = "other"),
+        )
+        val counts = Snapshot.layerCounts(list).toMap()
+        assertEquals(2, counts[com.markfoundry.shelf.group.Layer.TABLE])
+        assertEquals(1, counts[com.markfoundry.shelf.group.Layer.KEYWORD])
+        assertEquals(1, counts[com.markfoundry.shelf.group.Layer.OVERRIDE])
+        assertEquals(1, counts[com.markfoundry.shelf.group.Layer.OTHER])
+        assertEquals(0, counts[com.markfoundry.shelf.group.Layer.PREFIX])
+        assertEquals(5, counts.values.sum())
+    }
+
     // ---- Suggestions refresh rule ----
 
     @Test fun suggestionsRefreshRule() {
