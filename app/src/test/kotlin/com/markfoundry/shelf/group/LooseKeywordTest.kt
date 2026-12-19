@@ -27,6 +27,31 @@ class LooseKeywordTest {
         assertEquals(Category.UTILITIES, cat("com.google.android.apps.work.clouddpc", "Device Policy"))
     }
 
+    /** `book*` and `meet*` were prefixes (Fable M6 finding 11): now whole words. Unknown packages, label decides. */
+    @Test fun bookAndMeetAreWholeWords() {
+        val cases = listOf(
+            Triple("com.unknown.booksy", "Booksy", null),
+            Triple("com.unknown.meetup", "Meetup", null),
+            Triple("com.unknown.bookmark", "Bookmark Saver", null),
+            Triple("com.unknown.pocketbook", "PocketBook Reader", Category.READING),
+            Triple("com.unknown.ebooks", "Free eBooks", Category.READING),
+            Triple("com.unknown.mybooks", "My Books", Category.READING),
+            Triple("com.unknown.audio", "Audiobooks Daily", Category.READING),
+            Triple("com.unknown.meet", "Meet", Category.PRODUCTIVITY),
+            Triple("com.unknown.zm", "Zoom Meetings", Category.PRODUCTIVITY),
+            Triple("com.unknown.mtg", "Team Meeting Notes", Category.PRODUCTIVITY),
+        )
+        for ((pkg, label, want) in cases) {
+            val got = cat(pkg, label)
+            if (want == null) {
+                assertNotEquals(label, Category.READING, got)
+                assertNotEquals(label, Category.PRODUCTIVITY, got)
+            } else {
+                assertEquals(label, want, got)
+            }
+        }
+    }
+
     @Test fun brandWordsStillLand() {
         assertEquals(Category.FINANCE, cat("com.phonepe.app.business", "PhonePe Business"))
         assertEquals(Category.FINANCE, cat("com.unknown.phonepe.lite", "PhonePe Lite"))

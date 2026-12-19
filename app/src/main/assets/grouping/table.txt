@@ -409,7 +409,7 @@ x cris.org.in. travel
 
 # Keywords
 k social chat messenger messages social dating community sms dialer contacts
-k productivity mail email calendar notes docs office tasks todo pdf meet* drive sheets slides
+k productivity mail email calendar notes docs office tasks todo pdf meet meeting meetings drive sheets slides
 k finance bank* pay payments upi wallet money invest* stock* trading mutual loan* credit insurance finance demat broker* tax crypto
 # Indian bank and payment brands: any app named after them is a finance app.
 k finance sbi yono hdfc* icici* axis kotak* canara* pnb boi baroda idfc* indusind bhim* paytm* phonepe* policybazaar finserv securities
@@ -418,7 +418,7 @@ k creativity camera photo* gallery editor draw* paint design collage studio
 k entertainment music video tv player movie* radio podcast* stream* fm
 k shopping shop* mart cart food grocery delivery pizza restaurant* deals fashion eat* fresh meat* milk bazaar biryani
 k travel travel trip* flight* hotel* cab* taxi ride* metro rail* train trains bus maps navigation airline* airways parking fastag
-k reading news read* book* magazine weather wiki* times cricket score*
+k reading news read* book books ebook ebooks audiobook audiobooks magazine weather wiki* times cricket score*
 k health health fit* workout yoga medit* doctor pharmacy medic* sleep step* pedometer diet gym
 k games game* puzzle racing ludo rummy poker chess casino saga clash
 k education learn* course* school class classes classroom study tutor* exam exams examination language dictionary university academy
