@@ -7,22 +7,32 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 
-/** System bar, cutout and keyboard insets in pixels. [gestureBottom] is the system's own bottom gesture strip. */
-data class Bars(val top: Int, val bottom: Int, val left: Int, val right: Int, val ime: Int, val gestureBottom: Int = 0) {
+/**
+ * System bar, cutout and keyboard insets in pixels. [gestureBottom] is the system's own bottom gesture strip;
+ * [gestureLeft] and [gestureRight] are the Back gesture zones (0 with 3-button navigation).
+ */
+data class Bars(
+    val top: Int, val bottom: Int, val left: Int, val right: Int, val ime: Int,
+    val gestureBottom: Int = 0, val gestureLeft: Int = 0, val gestureRight: Int = 0,
+) {
     companion object {
         val NONE = Bars(0, 0, 0, 0, 0)
     }
 }
 
 object Insets {
-    /** Edge to edge with transparent bars on every API level (enforced on 35+, set by hand on 30 to 34). */
+    /**
+     * Edge to edge with transparent bars on every API level (enforced on 35+, set by hand on 30 to 34).
+     * [navScrim]: the system draws its see-through scrim behind 3-button navigation (never with gestures), so
+     * scrolled content does not run under the buttons. Home keeps a clear bar over its dock.
+     */
     @Suppress("DEPRECATION")
-    fun edgeToEdge(activity: Activity) {
+    fun edgeToEdge(activity: Activity, navScrim: Boolean = false) {
         val w = activity.window
         w.setDecorFitsSystemWindows(false)
         w.statusBarColor = Color.TRANSPARENT
         w.navigationBarColor = Color.TRANSPARENT
-        w.isNavigationBarContrastEnforced = false
+        w.isNavigationBarContrastEnforced = navScrim
         w.isStatusBarContrastEnforced = false
     }
 
@@ -45,7 +55,8 @@ object Insets {
             val sys = wi.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             val ime = wi.getInsets(WindowInsets.Type.ime())
             val gesture = wi.getInsets(WindowInsets.Type.mandatorySystemGestures())
-            block(Bars(sys.top, sys.bottom, sys.left, sys.right, ime.bottom, gesture.bottom))
+            val sides = wi.getInsets(WindowInsets.Type.systemGestures())
+            block(Bars(sys.top, sys.bottom, sys.left, sys.right, ime.bottom, gesture.bottom, sides.left, sides.right))
             wi
         }
         view.requestApplyInsets()

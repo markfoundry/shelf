@@ -38,8 +38,8 @@ class PageDots(context: Context, private val theme: Theme) : View(context) {
         }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt()
-        setShadowLayer(theme.dp(1.5f), 0f, theme.dp(0.3f), 0x66000000)
+        color = theme.homeDot
+        if (!theme.wallDark) setShadowLayer(theme.dp(1.5f), 0f, theme.dp(0.3f), 0x66000000)
     }
     private val dot = theme.dp(7f)
     private val step = theme.dp(16f)
@@ -59,15 +59,17 @@ class PageDots(context: Context, private val theme: Theme) : View(context) {
             val on = (1f - abs(position - i)).coerceIn(0f, 1f)
             paint.alpha = (255 * (INACTIVE + (1f - INACTIVE) * on)).toInt()
             val cx = left + i * step
+            // The active dot is a little larger, cross-fading with the scroll.
+            val d = dot * (1f + GROW * on)
             if (i < homePages) {
-                c.drawCircle(cx, cy, dot / 2f, paint)
+                c.drawCircle(cx, cy, d / 2f, paint)
             } else {
                 // The Library: four small rounded squares.
-                val s = dot * 0.46f
-                val gap = dot - 2 * s
+                val s = d * 0.46f
+                val gap = d - 2 * s
                 for (k in 0 until 4) {
-                    val x = cx - dot / 2f + (k % 2) * (s + gap)
-                    val y = cy - dot / 2f + (k / 2) * (s + gap)
+                    val x = cx - d / 2f + (k % 2) * (s + gap)
+                    val y = cy - d / 2f + (k / 2) * (s + gap)
                     r.set(x, y, x + s, y + s)
                     c.drawRoundRect(r, s * 0.3f, s * 0.3f, paint)
                 }
@@ -77,5 +79,6 @@ class PageDots(context: Context, private val theme: Theme) : View(context) {
 
     private companion object {
         const val INACTIVE = 0.4f
+        const val GROW = 0.15f
     }
 }

@@ -6,13 +6,23 @@ import android.graphics.Canvas
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import com.markfoundry.shelf.ui.GestureEdges
 import com.markfoundry.shelf.ui.Theme
 import kotlin.math.min
 
-/** The side index strip of the A to Z list: touch or drag maps y to a letter. */
+/**
+ * The side index strip of the A to Z list: touch or drag maps y to a letter. [limitExclusion]: the window is not a
+ * home window, so its gesture exclusion is capped to the system's per-edge limit (the middle of the strip).
+ */
 @SuppressLint("ViewConstructor")
-class AzIndexView(context: Context, theme: Theme, private val onLetter: (String) -> Unit) : View(context) {
+class AzIndexView(
+    context: Context,
+    private val theme: Theme,
+    private val limitExclusion: Boolean,
+    private val onLetter: (String) -> Unit,
+) : View(context) {
     private val paint = theme.textPaint(11f, theme.semibold, theme.accent)
+    private val letterSize = paint.textSize
     private val maxStep = theme.dp(17f)
     private var last: String? = null
 
@@ -25,7 +35,11 @@ class AzIndexView(context: Context, theme: Theme, private val onLetter: (String)
     /** The strip sits on the right edge, inside the Back gesture zone: ask the system to leave it to us. */
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        if (changed) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+        if (!changed) return
+        // Large fonts: letters never grow past their step, so they cannot overlap.
+        paint.textSize = min(letterSize, step() * 0.82f)
+        val (t, b) = if (limitExclusion) GestureEdges.band(0, height, theme.dpi(GestureEdges.LIMIT_DP)) else 0 to height
+        systemGestureExclusionRects = listOf(android.graphics.Rect(0, t, width, b))
     }
 
     private fun top() = paddingTop + (height - paddingTop - paddingBottom - step() * LETTERS.size) / 2f

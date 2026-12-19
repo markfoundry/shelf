@@ -7,8 +7,11 @@ import android.text.TextPaint
 import android.util.TypedValue
 import kotlin.math.roundToInt
 
-/** Colours and sizes for one configuration (light or dark, one font scale). Rebuilt on every config change. */
-class Theme(context: Context) {
+/**
+ * Colours and sizes for one configuration (light or dark, one font scale). Rebuilt on every config change.
+ * [wallDark]: the wallpaper is light enough for dark home labels and dark status bar icons (see WallpaperTone).
+ */
+class Theme(context: Context, val wallDark: Boolean = false) {
     val res = context.resources
     val night = Insets.isNight(res.configuration)
     val dp = res.displayMetrics.density
@@ -21,7 +24,12 @@ class Theme(context: Context) {
 
     // ---- colours (ARGB) ----
     /** Library background over the wallpaper. Stronger than the plan's 30/35% so text stays readable on any wallpaper. */
-    val scrim = if (night) 0xA6000000.toInt() else 0xB8F2F2F7.toInt()
+    val scrim = when {
+        // Dark mode over a light wallpaper: a little more black, so white text keeps its contrast.
+        night && wallDark -> 0xBF000000.toInt()
+        night -> 0xA6000000.toInt()
+        else -> 0xB8F2F2F7.toInt()
+    }
     val plate = if (night) 0x1FFFFFFF else 0x8CFFFFFF.toInt()
     val plateStroke = if (night) 0x14FFFFFF else 0x0D000000
     val text = if (night) 0xF2FFFFFF.toInt() else 0xE6000000.toInt()
@@ -45,10 +53,19 @@ class Theme(context: Context) {
     val destructive = if (night) 0xFFFF453A.toInt() else 0xFFFF3B30.toInt()
     val disabledText = if (night) 0x4DEBEBF5 else 0x4D3C3C43
 
-    /** Home labels: white with a soft shadow, readable on light and dark wallpaper. */
-    fun homeLabelPaint() = textPaint(12f, regular, 0xFFFFFFFF.toInt()).apply {
-        setShadowLayer(dp(3f), 0f, dp(0.6f), 0xB3000000.toInt())
-    }
+    /** Home labels: white with a soft shadow, or near black with a light halo on a light wallpaper. */
+    fun homeLabelPaint() =
+        if (wallDark) textPaint(12f, regular, 0xFF1C1C1E.toInt()).apply { setShadowLayer(dp(2.5f), 0f, 0f, 0x99FFFFFF.toInt()) }
+        else textPaint(12f, regular, 0xFFFFFFFF.toInt()).apply { setShadowLayer(dp(3f), 0f, dp(0.6f), 0xCC000000.toInt()) }
+
+    /** Page dots over the wallpaper. */
+    val homeDot = if (wallDark) 0xFF1C1C1E.toInt() else 0xFFFFFFFF.toInt()
+
+    /**
+     * Top of home when the wallpaper is not light enough for dark icons: a soft dark band behind the white status
+     * bar icons, so they read over a light area at the top of a mostly dark wallpaper.
+     */
+    val topScrim = if (wallDark) 0 else 0x47000000
 
     // ---- type ----
     val medium: Typeface = Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), 500, false)

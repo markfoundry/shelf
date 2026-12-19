@@ -91,6 +91,9 @@ class LibraryPageView(
 
     fun setLibrary(state: LibraryState) = grid.setTiles(state.tiles)
 
+    /** Back to the first row (a new launch of the standalone Library). */
+    fun scrollToTop() = scroll.scrollTo(0, 0)
+
     /** Fades the pill and tiles (not the scrim), e.g. while search covers the page. */
     fun fadeContent(visible: Boolean, duration: Long) {
         val a = if (visible) 1f else 0f

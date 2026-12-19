@@ -174,7 +174,8 @@ class CategoryPanelView(
 
     /** Title and panel geometry: centred in the space between the bars, as tall as the apps need. */
     private fun place() {
-        val titleH = theme.dp(44f)
+        // At least 44 dp, more with a large font so the 28 sp title is never clipped.
+        val titleH = maxOf(theme.dp(44f), title.paint.fontMetrics.let { it.descent - it.ascent } + theme.dp(4f))
         val top = bars.top + theme.dp(24f)
         val bottom = theme.screenH - bars.bottom - theme.dp(24f)
         val maxPanel = bottom - top - titleH - theme.dp(10f)

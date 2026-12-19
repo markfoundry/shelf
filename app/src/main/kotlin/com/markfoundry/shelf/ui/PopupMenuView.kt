@@ -4,9 +4,11 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.ShapeDrawable
 import android.text.TextUtils
@@ -24,6 +26,7 @@ import kotlin.math.min
 /**
  * A context menu over a light dim: a rounded card of text rows next to the long-pressed icon (below it when there
  * is room, else above). Grows from the icon with a small overshoot. A tap outside or Back closes it.
+ * The long-pressed icon ([lift]) is drawn again above the dim, slightly larger, so it stays bright.
  */
 @SuppressLint("ViewConstructor")
 class PopupMenuView(
@@ -33,22 +36,31 @@ class PopupMenuView(
     private val anchor: Rect,
     items: List<Item>,
     private val bars: Bars,
+    private val lift: Lift?,
     private val onClosed: (PopupMenuView) -> Unit,
 ) : ViewGroup(context) {
     data class Item(
         val title: String,
         val enabled: Boolean = true,
         val destructive: Boolean = false,
-        /** Drawn in the accent colour and bold, e.g. the current category. */
+        /** Drawn in the accent colour and bold with a check mark, e.g. the current category. */
         val current: Boolean = false,
+        /** A small grey line on top that names what the menu is for. Not tappable. */
+        val header: Boolean = false,
         val action: () -> Unit = {},
     )
+
+    /** The long-pressed icon: its bitmap and where it is on screen. */
+    class Lift(val bitmap: Bitmap, val rect: Rect)
 
     var closing = false
         private set
     private var progress = 0f
     private val dim = Paint().apply { color = theme.menuDim }
     private val dimAlpha = dim.alpha
+    private val liftPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val liftRect = RectF()
+    private var liftHidden = false
     private val cardW = min(theme.dp(260f), theme.screenW - theme.dp(24f)).toInt()
     private val rows = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -79,7 +91,7 @@ class PopupMenuView(
         card.alpha = 0f
     }
 
-    private fun row(item: Item) = TextView(context).apply {
+    private fun row(item: Item): TextView = if (item.header) headerRow(item) else TextView(context).apply {
         text = item.title
         contentDescription = item.title
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
@@ -98,6 +110,10 @@ class PopupMenuView(
         minHeight = theme.dpi(46f)
         setPadding(theme.dpi(16f), theme.dpi(11f), theme.dpi(16f), theme.dpi(11f))
         isEnabled = item.enabled
+        if (item.current) {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, CheckMark(theme), null)
+            compoundDrawablePadding = theme.dpi(8f)
+        }
         if (item.enabled) {
             isClickable = true
             val tv = TypedValue()
@@ -105,6 +121,22 @@ class PopupMenuView(
             if (tv.resourceId != 0) foreground = context.getDrawable(tv.resourceId)
             setOnClickListener { close(true) { item.action() } }
         }
+    }
+
+    private fun headerRow(item: Item) = TextView(context).apply {
+        // First line (the app) in the main text colour, the rest in grey.
+        val nl = item.title.indexOf('\n')
+        text = if (nl < 0) item.title else android.text.SpannableString(item.title).apply {
+            setSpan(android.text.style.ForegroundColorSpan(theme.text), 0, nl, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, nl, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = theme.regular
+        setTextColor(theme.textSecondary)
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+        setPadding(theme.dpi(16f), theme.dpi(10f), theme.dpi(16f), theme.dpi(8f))
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -124,8 +156,12 @@ class PopupMenuView(
         val margin = theme.dpi(12f)
         val below = a.bottom + gap + h <= height - bars.bottom - margin
         val top = if (below) a.bottom + gap else max(bars.top + margin, a.top - gap - h)
-        val left = (if (a.centerX() < width / 2) a.left else a.right - w).coerceIn(margin + bars.left, max(margin, width - w - margin - bars.right))
+        // Clamped bounds: a narrow window (pop-up view, split screen) must not throw inside layout.
+        val lo = margin + bars.left
+        val left = (if (a.centerX() < width / 2) a.left else a.right - w).coerceIn(lo, max(lo, width - w - margin - bars.right))
         card.layout(left, top, left + w, top + h)
+        // A tall menu (the category picker) may have to cover the icon: then it is not lifted at all.
+        liftHidden = lift != null && Rect.intersects(Rect(left, top, left + w, top + h), a)
         card.pivotX = (a.centerX() - left).toFloat().coerceIn(0f, w.toFloat())
         card.pivotY = if (below) 0f else h.toFloat()
     }
@@ -180,8 +216,18 @@ class PopupMenuView(
     }
 
     override fun onDraw(canvas: Canvas) {
-        dim.alpha = (dimAlpha * progress.coerceIn(0f, 1f)).toInt()
+        val p = progress.coerceIn(0f, 1f)
+        dim.alpha = (dimAlpha * p).toInt()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dim)
+        val l = lift ?: return
+        if (liftHidden) return
+        // Above the dim and under the card: the icon the menu belongs to stays bright, lifted by 6%.
+        val loc = IntArray(2).also { getLocationOnScreen(it) }
+        liftRect.set(l.rect)
+        liftRect.offset(-loc[0].toFloat(), -loc[1].toFloat())
+        val grow = liftRect.width() * LIFT_GROW * progress / 2f
+        liftRect.inset(-grow, -grow)
+        canvas.drawBitmap(l.bitmap, null, liftRect, liftPaint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -193,4 +239,45 @@ class PopupMenuView(
 
     /** Row titles, for logs and checks. */
     fun titles(): List<String> = (0 until rows.childCount).map { (rows.getChildAt(it) as TextView).text.toString() }
+
+    private companion object {
+        const val LIFT_GROW = 0.06f
+    }
+}
+
+/** A small check mark in the accent colour, at the end of the current row. */
+private class CheckMark(theme: Theme) : android.graphics.drawable.Drawable() {
+    private val size = theme.dpi(16f)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = theme.dp(2f)
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = theme.accent
+    }
+    private val path = android.graphics.Path()
+
+    override fun getIntrinsicWidth() = size
+    override fun getIntrinsicHeight() = size
+
+    override fun draw(c: Canvas) {
+        val b = bounds
+        val s = b.width().toFloat()
+        path.reset()
+        path.moveTo(b.left + s * 0.15f, b.top + s * 0.52f)
+        path.lineTo(b.left + s * 0.4f, b.top + s * 0.76f)
+        path.lineTo(b.left + s * 0.86f, b.top + s * 0.26f)
+        c.drawPath(path, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }

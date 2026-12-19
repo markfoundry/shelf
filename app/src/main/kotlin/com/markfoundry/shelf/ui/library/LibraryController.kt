@@ -13,12 +13,13 @@ import com.markfoundry.shelf.ShelfApp
 import com.markfoundry.shelf.data.AppRepository
 import com.markfoundry.shelf.data.IconCache
 import com.markfoundry.shelf.data.Launcher
-import com.markfoundry.shelf.group.Category
 import com.markfoundry.shelf.model.AppEntry
 import com.markfoundry.shelf.model.AppKey
 import com.markfoundry.shelf.model.Snapshot
+import com.markfoundry.shelf.model.SnapshotGuard
 import com.markfoundry.shelf.model.Tile
 import com.markfoundry.shelf.ui.Bars
+import com.markfoundry.shelf.ui.CategoryPicker
 import com.markfoundry.shelf.ui.Motion
 import com.markfoundry.shelf.ui.PopupMenuView
 import com.markfoundry.shelf.ui.Theme
@@ -41,6 +42,7 @@ class LibraryController(
     private var search: SearchOverlayView? = null
     private var menu: PopupMenuView? = null
     private var snapshot: Snapshot = Snapshot.EMPTY
+    private val guard = SnapshotGuard()
     private var bars = Bars.NONE
     private val debug = activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
 
@@ -53,7 +55,7 @@ class LibraryController(
     /** How much of the search covers the screen, 0 to 1, while it opens, follows a pull, or closes. */
     var onSearchCover: (Float, Boolean) -> Unit = { _, _ -> }
 
-    private val snapshotListener = AppRepository.Listener { render(it) }
+    private val snapshotListener = AppRepository.Listener { offer(it) }
     private val iconListener = IconCache.Listener { key -> redrawIcons(key) }
 
     init {
@@ -63,7 +65,7 @@ class LibraryController(
     fun start() {
         shelf.repository.addListener(snapshotListener)
         icons.addListener(iconListener)
-        render(shelf.repository.snapshot)
+        offer(shelf.repository.snapshot)
     }
 
     fun stop() {
@@ -81,10 +83,51 @@ class LibraryController(
         search?.setBars(b)
     }
 
+    private fun offer(s: Snapshot) {
+        guard.offer(s)?.let { render(it) }
+    }
+
+    /** A frame was drawn without a view fault: what is on screen is good. */
+    fun onDrawn() {
+        guard.drawn()
+        if (!iconsLogged && snapshot.version > 0) checkFirstIcons()
+    }
+
+    /** A view fault (caught by the root GuardLayout): show the last good snapshot instead. */
+    fun onFault() {
+        closeAll(animated = false)
+        render(guard.fault())
+        Log.w("Shelf", "LibraryController.onFault: back to v${snapshot.version} after ${guard.faults} faults")
+    }
+
+    // Cold start timing, logged once per process: first snapshot, and first-screen icons all drawn.
+    private var snapshotLogged = false
+    private var iconsLogged = false
+
+    private fun checkFirstIcons() {
+        val first = snapshot.library.tiles.take(FIRST_SCREEN_TILES).flatMap { it.big + it.cluster }
+        if (first.isEmpty() || first.any { !icons.has(it) }) return
+        iconsLogged = true
+        Log.i("Shelf", "LibraryController.timing: icons ready ${sinceStart()} ms after process start (${first.size} icons)")
+    }
+
+    private fun sinceStart() = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
+
     private fun render(s: Snapshot) {
         snapshot = s
+        if (!snapshotLogged && s.version > 0) {
+            snapshotLogged = true
+            Log.i("Shelf", "LibraryController.timing: first snapshot ${sinceStart()} ms after process start (${s.apps.size} apps)")
+        }
+        com.markfoundry.shelf.ui.FaultInjector.onRender()
         page.setLibrary(s.library)
-        panel?.let { p -> p.tile?.let { t -> s.library.tiles.firstOrNull { it.id == t.id }?.let { p.update(it) } } }
+        // The open panel follows its tile; when the tile is gone (last app removed, folded away) the panel closes.
+        panel?.let { p ->
+            p.tile?.let { t ->
+                val now = s.library.tiles.firstOrNull { it.id == t.id }
+                if (now != null && now.expandable) p.update(now) else if (!p.closing) p.close(true) {}
+            }
+        }
         search?.setApps(s.library.az, s.scores)
         // Suggestions and Recently Added first, then what the tiles show, then the rest.
         val tiles = s.library.tiles
@@ -94,6 +137,7 @@ class LibraryController(
     }
 
     private fun redrawIcons(key: AppKey?) {
+        if (!iconsLogged) checkFirstIcons()
         fun walk(v: View) {
             if (v is IconHolder && v.shows(key)) v.invalidate()
             if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
@@ -148,7 +192,7 @@ class LibraryController(
         if (search != null) return null
         closeMenu(false)
         panel?.close(false) {}
-        val s = SearchOverlayView(activity, theme, icons, this)
+        val s = SearchOverlayView(activity, theme, icons, this, limitExclusion = !homeActions)
         s.setBars(bars)
         s.setApps(snapshot.library.az, snapshot.scores)
         overlayLayer.addView(s, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -203,8 +247,11 @@ class LibraryController(
         items += PopupMenuView.Item("Change category") { showCategoryPicker(app, anchor) }
         items += appInfoItem(app)
         uninstallItem(app)?.let { items += it }
-        showMenu(anchor, items)
+        showMenu(anchor, items, liftFor(app, anchor))
     }
+
+    /** The long-pressed icon drawn above the menu dim; [iconOnScreen] is the icon only (no label). */
+    fun liftFor(app: AppEntry, iconOnScreen: Rect): PopupMenuView.Lift? = icons.get(app)?.let { PopupMenuView.Lift(it, Rect(iconOnScreen)) }
 
     fun appInfoItem(app: AppEntry) = PopupMenuView.Item("App info") {
         val user = shelf.repository.info(app.key)?.user ?: return@Item
@@ -228,19 +275,15 @@ class LibraryController(
         }
     }
 
-    /** The 12 categories (the current one marked) plus "Reset to automatic" when an override is set. */
+    /** The shared category picker (the same rows as in AssignActivity). */
     private fun showCategoryPicker(app: AppEntry, anchor: Rect) {
         val pkg = app.key.packageName
-        val items = Category.entries.filter { it != Category.OTHER }.map { c ->
-            PopupMenuView.Item(c.title, current = c == app.category) { shelf.repository.setCategory(pkg, c) }
-        }.toMutableList()
-        if (app.reason.startsWith("override")) items += PopupMenuView.Item("Reset to automatic") { shelf.repository.setCategory(pkg, null) }
-        showMenu(anchor, items)
+        showMenu(anchor, CategoryPicker.items(app) { shelf.repository.setCategory(pkg, it) }, liftFor(app, anchor))
     }
 
-    fun showMenu(anchor: Rect, items: List<PopupMenuView.Item>) {
+    fun showMenu(anchor: Rect, items: List<PopupMenuView.Item>, lift: PopupMenuView.Lift? = null) {
         closeMenu(false)
-        val m = PopupMenuView(activity, theme, anchor, items, bars) { closed ->
+        val m = PopupMenuView(activity, theme, anchor, items, bars, lift) { closed ->
             overlayLayer.removeView(closed)
             if (menu === closed) menu = null
             onMenuChanged()
@@ -268,6 +311,11 @@ class LibraryController(
         search?.let { if (!it.closing) it.close(true); return true }
         panel?.let { if (!it.closing) it.close(true) {}; return true }
         return false
+    }
+
+    private companion object {
+        /** Tiles on the first screen of the Library (4 rows of 2). */
+        const val FIRST_SCREEN_TILES = 8
     }
 
     fun closeAll(animated: Boolean) {

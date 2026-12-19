@@ -15,6 +15,7 @@ import com.markfoundry.shelf.data.IconCache
 import com.markfoundry.shelf.model.AppEntry
 import com.markfoundry.shelf.model.AppKey
 import com.markfoundry.shelf.model.Tile
+import com.markfoundry.shelf.ui.FaultInjector
 import com.markfoundry.shelf.ui.IconPainter
 import com.markfoundry.shelf.ui.LibraryMetrics
 import com.markfoundry.shelf.ui.Theme
@@ -112,6 +113,7 @@ class CategoryTileView(
 
     override fun onDraw(c: Canvas) {
         val t = tile ?: return
+        FaultInjector.check()
         plateRect.set(0f, 0f, m.tile, m.tile)
         c.drawRoundRect(plateRect, m.corner, m.corner, platePaint)
         c.drawRoundRect(plateRect, m.corner, m.corner, strokePaint)

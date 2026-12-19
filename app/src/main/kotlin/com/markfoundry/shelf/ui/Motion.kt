@@ -1,7 +1,7 @@
 package com.markfoundry.shelf.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
-import android.provider.Settings
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.PathInterpolator
 
@@ -22,9 +22,10 @@ object Motion {
     /** iOS-like ease out. */
     val easeOut = PathInterpolator(0.2f, 0.9f, 0.3f, 1f)
 
-    fun off(context: Context): Boolean = try {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    } catch (e: RuntimeException) {
-        false
-    }
+    /** True when "Remove animations" (animator duration scale 0) is on: hand-run motion jumps to its end. */
+    @Suppress("UNUSED_PARAMETER")
+    fun off(context: Context): Boolean = off
+
+    /** Cheap enough for draw paths: the framework caches the scale. */
+    val off: Boolean get() = !ValueAnimator.areAnimatorsEnabled()
 }

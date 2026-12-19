@@ -18,7 +18,7 @@ class IconPainter(private val icons: IconCache, theme: Theme, private val host: 
     fun draw(c: Canvas, e: AppEntry, r: RectF) {
         val b = icons.get(e)
         val age = if (b == null) 0L else SystemClock.uptimeMillis() - icons.arrivedAt(e.key)
-        val shown = if (b == null) 0f else (age.toFloat() / Motion.ICON_FADE).coerceIn(0f, 1f)
+        val shown = if (b == null) 0f else if (Motion.off) 1f else (age.toFloat() / Motion.ICON_FADE).coerceIn(0f, 1f)
         if (shown < 1f) {
             val rad = r.width() * IconLoader.CORNER
             placeholderPaint.alpha = (placeholderAlpha * (1f - shown)).toInt()

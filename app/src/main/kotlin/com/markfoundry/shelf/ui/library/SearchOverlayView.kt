@@ -50,6 +50,8 @@ class SearchOverlayView(
     private val theme: Theme,
     private val icons: IconCache,
     private val host: Host,
+    /** Not a home window (LibraryActivity): the index strip's gesture exclusion must fit the 200 dp limit. */
+    limitExclusion: Boolean = false,
 ) : FrameLayout(context) {
     interface Host {
         fun onLaunch(app: AppEntry, view: View, rect: Rect)
@@ -170,7 +172,7 @@ class SearchOverlayView(
             override fun onScroll(view: AbsListView?, first: Int, visible: Int, total: Int) = Unit
         })
     }
-    private val index = AzIndexView(context, theme) { jumpTo(it) }
+    private val index = AzIndexView(context, theme, limitExclusion) { jumpTo(it) }
     private val empty = TextView(context).apply {
         text = "No Results"
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
@@ -188,7 +190,8 @@ class SearchOverlayView(
         isFocusableInTouchMode = true
         defaultFocusHighlightEnabled = false
         addView(list, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(index, LayoutParams(theme.dpi(22f), LayoutParams.MATCH_PARENT, Gravity.END))
+        // 28 dp wide: a touch just inside the Back zone still reaches the strip.
+        addView(index, LayoutParams(theme.dpi(28f), LayoutParams.MATCH_PARENT, Gravity.END))
         addView(empty, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(header, LayoutParams(LayoutParams.MATCH_PARENT, theme.dpi(44f)))
         contentDescription = "Search"
@@ -213,7 +216,7 @@ class SearchOverlayView(
         val listTop = top + theme.dpi(44f) + theme.dpi(8f)
         val bottom = max(bars.bottom, bars.ime)
         (list.layoutParams as LayoutParams).topMargin = listTop
-        list.setPadding(bars.left, 0, bars.right + theme.dpi(18f), bottom + theme.dpi(8f))
+        list.setPadding(bars.left, 0, bars.right + theme.dpi(24f), bottom + theme.dpi(8f))
         (index.layoutParams as LayoutParams).apply {
             topMargin = listTop
             bottomMargin = bottom
