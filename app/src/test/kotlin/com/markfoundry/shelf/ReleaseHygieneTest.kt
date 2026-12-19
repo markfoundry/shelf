@@ -60,9 +60,25 @@ class ReleaseHygieneTest {
         assertTrue(a.children("intent-filter").isEmpty())
     }
 
-    @Test fun exactlyFourActivitiesAndNoServicesOrReceivers() {
+    @Test fun exactlyFourActivitiesOneTileServiceAndNoReceivers() {
         assertEquals(4, manifest.children("activity").size)
-        for (tag in listOf("service", "receiver", "provider", "activity-alias")) assertTrue(tag, manifest.children(tag).isEmpty())
+        assertEquals(1, manifest.children("service").size)
+        for (tag in listOf("receiver", "provider", "activity-alias")) assertTrue(tag, manifest.children(tag).isEmpty())
+    }
+
+    @Test fun quickSettingsTileIsBoundOnlyBySystemUi() {
+        val s = manifest.children("service").single()
+        assertEquals(".LibraryTileService", s.getAttribute("android:name"))
+        // Exported so System UI can bind it, and only a holder of BIND_QUICK_SETTINGS_TILE (System UI) may.
+        assertEquals("true", s.getAttribute("android:exported"))
+        assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", s.getAttribute("android:permission"))
+        assertEquals("App Library", s.getAttribute("android:label"))
+        assertEquals(listOf(setOf("android.service.quicksettings.action.QS_TILE") to emptySet<String>()), filters(s))
+    }
+
+    @Test fun standaloneLibraryNeverStacks() {
+        // One instance: the icon, the tile and the side key bring back the same Library.
+        assertEquals("singleTask", activity(".LibraryActivity").getAttribute("android:launchMode"))
     }
 
     @Test fun androidXStaysOff() {

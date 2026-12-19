@@ -1,50 +1,81 @@
 package com.markfoundry.shelf
 
 import android.app.Activity
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
-import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import android.widget.FrameLayout
+import com.markfoundry.shelf.ui.Blur
+import com.markfoundry.shelf.ui.FaultInjector
+import com.markfoundry.shelf.ui.GuardLayout
 import com.markfoundry.shelf.ui.Insets
 import com.markfoundry.shelf.ui.Theme
+import com.markfoundry.shelf.ui.WallpaperTone
 import com.markfoundry.shelf.ui.library.LibraryController
 
 /**
- * The "App Library" launcher icon: the Library alone (search, tiles, panels, launch) without making Shelf the
- * default home. A normal activity: Back closes the panel or search first, then finishes.
+ * The "App Library" app: the Library alone (search, tiles, panels, launch) over the wallpaper, opened from its
+ * launcher icon, the Quick Settings tile or the side key, while One UI Home stays the default home. singleTask:
+ * one instance; a new launch closes search or a panel and shows the top. Back closes search or a panel, then
+ * leaves through the system's default Back (with the predictive animation on Android 13 and later).
  */
 class LibraryActivity : Activity() {
     private lateinit var shelf: ShelfApp
     private lateinit var library: LibraryController
+    private lateinit var root: GuardLayout
+    private lateinit var tone: WallpaperTone
+    private lateinit var blur: Blur
     private var started = false
+
+    /** An OnBackInvokedCallback on API 33+, registered only while something is open; typed Any for API 30 to 32. */
     private var backCallback: Any? = null
+    private var backRegistered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         shelf = ShelfApp.of(this)
-        Insets.edgeToEdge(this)
+        Insets.edgeToEdge(this, navScrim = true)
+        tone = WallpaperTone(this) { rebuild() }
+        blur = Blur(this)
+        if (Build.VERSION.SDK_INT >= 33) backCallback = OnBackInvokedCallback { library.handleBack() }
         build()
-        if (Build.VERSION.SDK_INT >= 33) {
-            val cb = OnBackInvokedCallback { handleBack() }
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
-            backCallback = cb
+        debugIntent(intent)
+    }
+
+    /** Debug builds: `--ez shelf.fault true` arms one view fault and publishes a fresh snapshot (M6 guard check). */
+    private fun debugIntent(i: Intent?) {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        if (i?.getBooleanExtra("shelf.fault", false) == true) {
+            FaultInjector.pending = true
+            shelf.repository.debugRefreshCaches()
         }
+        if (i?.getBooleanExtra("shelf.refresh", false) == true) shelf.repository.debugRefreshCaches()
     }
 
     private fun build() {
-        val theme = Theme(this)
-        val root = FrameLayout(this)
+        val t = Theme(this, tone.darkText)
         val overlays = FrameLayout(this)
-        library = LibraryController(this, theme, overlays, homeActions = false)
-        library.page.scrimFraction = 1f
+        library = LibraryController(this, t, overlays, homeActions = false)
+        root = GuardLayout(this, onDrawn = { library.onDrawn() }) { library.onFault() }
+        library.onOverlayChanged = { updateBack() }
+        library.onMenuChanged = { updateBack() }
         root.addView(library.page)
         root.addView(overlays)
         Insets.listen(root) { library.setBars(it) }
         setContentView(root)
-        Insets.applyBarAppearance(this, lightBackground = !theme.night)
+        Insets.applyBarAppearance(this, lightBackground = !t.night)
+        library.page.scrimFraction = 1f
+        updateBack()
         if (started) library.start()
+    }
+
+    private fun rebuild() {
+        library.closeAll(animated = false)
+        library.stop()
+        build()
     }
 
     override fun onStart() {
@@ -53,33 +84,60 @@ class LibraryActivity : Activity() {
         library.start()
         shelf.repository.reloadIfStale()
         shelf.repository.setLibraryOnScreen(true)
+        tone.start()
+        blur.start(window, shelf.repository.prefs.blurLibrary)
     }
 
     override fun onStop() {
         super.onStop()
         started = false
+        tone.stop()
+        blur.stop()
         library.closeAll(animated = false)
         library.stop()
         shelf.repository.setLibraryOnScreen(false)
     }
 
-    private fun handleBack() {
-        if (!library.handleBack()) finish()
+    /** The icon, the tile or the side key again: back to a clean Library at the top. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        debugIntent(intent)
+        library.closeAll(animated = hasWindowFocus())
+        library.page.scrollToTop()
+    }
+
+    /** Back is ours only while search, a panel or a menu is open; otherwise the system leaves the app. */
+    private fun updateBack() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val cb = backCallback as? OnBackInvokedCallback ?: return
+        val open = library.isOverlayOpen || library.isMenuOpen
+        try {
+            if (open && !backRegistered) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            if (!open && backRegistered) onBackInvokedDispatcher.unregisterOnBackInvokedCallback(cb)
+            backRegistered = open
+        } catch (e: RuntimeException) {
+            android.util.Log.w("Shelf", "LibraryActivity.updateBack: failed", e)
+        }
     }
 
     @Deprecated("API 30 to 32 only; 33+ uses the OnBackInvokedCallback")
-    override fun onBackPressed() = handleBack()
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (!library.handleBack()) super.onBackPressed()
+    }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        library.closeAll(animated = false)
-        library.stop()
-        build()
+        rebuild()
     }
 
     override fun onDestroy() {
         library.stop()
-        if (Build.VERSION.SDK_INT >= 33) (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        tone.stop()
+        blur.stop()
+        if (Build.VERSION.SDK_INT >= 33 && backRegistered) {
+            (backCallback as? OnBackInvokedCallback)?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+        }
         super.onDestroy()
     }
 }

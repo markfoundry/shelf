@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Home and Library: the system wallpaper shows through, both bars are transparent. -->
+    <!-- Home: the system wallpaper shows through, both bars are transparent. -->
     <style name="HomeTheme" parent="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
@@ -14,11 +14,17 @@
         <item name="android:windowNoTitle">true</item>
     </style>
 
+    <!-- The standalone App Library: as Home, plus the system's see-through scrim behind 3-button navigation
+         (gesture navigation gets none), so scrolled icons do not run under the buttons. -->
+    <style name="LibraryTheme" parent="HomeTheme">
+        <item name="android:enforceNavigationBarContrast">true</item>
+    </style>
+
     <style name="SettingsTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">true</item>
     </style>
 </resources>

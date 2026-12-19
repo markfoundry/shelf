@@ -45,15 +45,17 @@
             </intent-filter>
         </activity>
 
+        <!-- The main way to use Shelf: the App Library on its own, opened from its icon, the side key or the tile. -->
         <activity
             android:name=".LibraryActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
             android:exported="true"
             android:icon="@mipmap/ic_library"
             android:label="App Library"
+            android:launchMode="singleTask"
             android:screenOrientation="portrait"
             android:taskAffinity="com.markfoundry.shelf.library"
-            android:theme="@style/HomeTheme"
+            android:theme="@style/LibraryTheme"
             android:windowSoftInputMode="adjustNothing"
             tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
@@ -74,6 +76,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Quick Settings tile "App Library". Bound by the system only; it adds no uses-permission. -->
+        <service
+            android:name=".LibraryTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_library"
+            android:label="App Library"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <activity
             android:name=".AssignActivity"
