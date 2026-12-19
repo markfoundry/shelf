@@ -1,0 +1,63 @@
+# Stub apps for emulator checks. Columns (tab separated): package, label, colour, appCategory or -, isGame (y/n), extra
+# extra: "-", "nolauncher" (no launcher activity but a permission: the synthesized-entry check), "legacy" (plain vector icon),
+# "work" (also installed in the work profile by --user N). Expected category is in the last comment column for readers.
+com.whatsapp	WhatsApp	#25D366	-	n	work	# social table
+com.phonepe.app	PhonePe	#5F259F	-	n	work	# finance table
+in.swiggy.android	Swiggy	#FC8019	-	n	work	# shopping table
+com.application.zomato	Zomato	#E23744	-	n	-	# shopping table
+com.netflix.mediaclient	Netflix	#E50914	-	n	-	# entertainment table
+com.spotify.music	Spotify	#1DB954	-	n	work	# entertainment table
+com.instagram.android	Instagram	#C13584	-	n	-	# social table
+com.makemytrip	MakeMyTrip	#0B5ED7	-	n	-	# travel table
+com.duolingo	Duolingo	#58CC02	-	n	-	# education table
+com.strava	Strava	#FC4C02	-	n	-	# health table
+com.amazon.kindle	Kindle	#1A1A1A	-	n	-	# reading table
+com.ubercab	Uber	#000000	-	n	-	# travel table
+com.zerodha.kite3	Kite	#387ED1	-	n	-	# finance table
+com.nextbillion.groww	Groww	#00D09C	-	n	-	# finance table
+com.flipkart.android	Flipkart	#2874F0	-	n	work	# shopping table
+com.myntra.android	Myntra	#FF3F6C	-	n	-	# shopping table
+com.Slack	Slack	#4A154B	-	n	work	# productivity table
+notion.id	Notion	#2F2F2F	-	n	work	# productivity table
+com.canva.editor	Canva	#00C4CC	-	n	-	# creativity table
+com.snapchat.android	Snapchat	#FFFC00	-	n	-	# social table
+in.startv.hotstar	Hotstar	#0F1014	-	n	-	# entertainment table
+com.supercell.clashofclans	Clash of Clans	#F4B400	-	n	-	# games table
+com.practo.fabric	Practo	#14BEF0	-	n	-	# health table
+com.cricbuzz.android	Cricbuzz	#009270	-	n	-	# reading table
+com.linkedin.android	LinkedIn	#0A66C2	-	n	work	# social table
+com.shelfstub.vidplay	VidPlay	#8E44AD	video	n	-	# entertainment platform
+com.shelfstub.tunebox	TuneBox	#E67E22	audio	n	-	# entertainment platform
+com.shelfstub.pixmix	PixMix	#16A085	image	n	-	# creativity platform
+com.shelfstub.kutumb	Kutumb	#C0392B	social	n	-	# social platform
+com.shelfstub.newsly	Newsly	#2C3E50	news	n	-	# reading platform
+com.shelfstub.trailmaps	Trail	#27AE60	maps	n	-	# travel platform
+com.shelfstub.taskwise	Taskwise	#2980B9	productivity	n	-	# productivity platform
+com.shelfstub.neotrade	Neo Trading	#1ABC9C	productivity	n	-	# finance (weak productivity)
+com.shelfstub.talkhelp	TalkHelp	#7F8C8D	accessibility	n	-	# utilities platform
+com.shelfstub.soundwave	Soundwave	#D35400	audio	n	-	# entertainment platform
+com.shelfstub.reelcut	ReelCut	#9B59B6	video	n	-	# entertainment platform
+com.shelfstub.snapframe	Snapframe	#F39C12	image	n	-	# creativity platform
+com.shelfstub.gossip	Gossip	#E91E63	social	n	-	# social platform
+com.shelfstub.headline	Headline	#34495E	news	n	-	# reading platform
+com.shelfstub.route	Route	#3F51B5	maps	n	-	# travel platform
+com.shelfstub.bharatcoop	Bharat Coop Bank	#1F4E79	-	n	-	# finance keyword
+com.shelfstub.metrorail	Metro Rail Tickets	#6A1B9A	-	n	-	# travel keyword
+com.shelfstub.qrscan	QR Scanner	#212121	-	n	-	# utilities keyword
+com.shelfstub.voicerec	Voice Recorder	#B71C1C	-	n	-	# utilities keyword
+com.shelfstub.dailyyoga	Daily Yoga	#00897B	-	n	-	# health keyword
+com.shelfstub.stepcount	Step Counter	#43A047	-	n	-	# health keyword
+com.shelfstub.hindidict	Hindi Dictionary	#5D4037	-	n	-	# education keyword
+com.shelfstub.pizzacorner	Pizza Corner	#D84315	-	n	-	# shopping keyword
+com.shelfstub.citycab	City Cab	#FBC02D	-	n	-	# travel keyword
+com.shelfstub.photoedit	Photo Editor	#AD1457	-	n	-	# creativity keyword
+com.shelfstub.cricscore	Cricket Score	#2E7D32	-	n	-	# reading keyword
+com.shelfstub.goldloan	Gold Loan	#FF8F00	-	n	-	# finance keyword
+com.shelfstub.xyloq	Xyloq	#607D8B	-	n	-	# other nonsense
+com.shelfstub.vrenn	Vrenn	#795548	-	n	-	# other nonsense
+com.shelfstub.plimbo	Plimbo	#9E9E9E	-	n	-	# other nonsense
+com.shelfstub.zorvane	Zorvane	#546E7A	-	n	-	# other nonsense
+com.shelfstub.quobix	Quobix	#8D6E63	-	n	-	# other nonsense
+com.shelfstub.blockyjump	Blocky Jump	#FF5722	-	y	-	# games flag
+com.shelfstub.hiddenhelper	Hidden Helper	#455A64	-	n	nolauncher	# synthesized entry, hidden
+com.shelfstub.oldicon	Flashlight Classic	#00BCD4	-	n	legacy	# utilities keyword, legacy icon path
