@@ -42,6 +42,7 @@ import com.markfoundry.shelf.model.ProfileState
 import com.markfoundry.shelf.model.Seeder
 import com.markfoundry.shelf.model.Slot
 import com.markfoundry.shelf.model.Snapshot
+import com.markfoundry.shelf.model.UsageEvent
 import com.markfoundry.shelf.model.UsageScorer
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
@@ -95,6 +96,8 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
     private var categoryOrder: List<Category> = emptyList()
     private var orderAt = 0L
     private var usageLaunches: List<Launch>? = null
+    /** Resumed events of the last 7 days, kept so a refresh reads only the new ones. */
+    private var usageEvents: List<UsageEvent>? = null
     private var usageAt = 0L
     private var ownerSerial = 0L
     /** Profiles whose app list failed to load in the last full load: their home entries are never dropped. */
@@ -177,6 +180,10 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
 
     fun info(key: AppKey): LauncherActivityInfo? = infos[key]
 
+    /** Suspended (Digital Wellbeing, admin): a tap only shows the system's "app paused" dialog. */
+    fun isSuspended(app: AppEntry): Boolean =
+        app.isSuspended || (infos[app.key]?.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SUSPENDED != 0
+
     fun reload() {
         model.removeCallbacks(reloadRunnable)
         model.post(reloadRunnable)
@@ -203,12 +210,18 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
 
     /**
      * The Library starts to come on screen or has left it. Suggestions and the tile order refresh (when due) just
-     * before it shows, and never while it is on screen.
+     * before it shows, and never while it is on screen. [ready] runs on the main thread after that snapshot was
+     * delivered to the listeners.
      */
-    fun setLibraryOnScreen(onScreen: Boolean) = post("setLibraryOnScreen") {
-        if (onScreen == libraryOnScreen) return@post
-        if (onScreen) publish()
-        libraryOnScreen = onScreen
+    fun setLibraryOnScreen(onScreen: Boolean, ready: (() -> Unit)? = null) = post("setLibraryOnScreen") {
+        try {
+            if (onScreen != libraryOnScreen) {
+                if (onScreen) publish()
+                libraryOnScreen = onScreen
+            }
+        } finally {
+            ready?.let { main.post(it) }
+        }
     }
 
     /** Settings: smallest folder (1 to 5). Tiles rebuild at once. */
@@ -226,11 +239,13 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
         publish()
     }
 
-    /** Settings: "Combine Finance with Productivity". */
+    /**
+     * Settings: "Combine Finance with Productivity". The daily order stays: the merged tile takes Productivity's
+     * place, and a split Finance takes its own cached place until the next 04:00.
+     */
     fun setMergeFinance(on: Boolean) = post("setMergeFinance") {
         prefs.mergeFinance = on
         options = options.copy(mergeFinance = on)
-        resetOrder()
         publish()
     }
 
@@ -696,8 +711,12 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
     /** Usage events are read at most every 5 minutes, and not while the Library is on screen (after the first). */
     private fun refreshUsage(now: Long) {
         if (usageAt > 0L && (libraryOnScreen || (now >= usageAt && now - usageAt < USAGE_TTL_MS))) return
-        val events = usage.events(now)
+        // A full 7-day read the first time (or after a gap or a clock change), then only the events since the last read.
+        val full = usageEvents == null || usageAt <= 0L || now < usageAt || now - usageAt > UsageSource.WINDOW_MS
+        val fresh = usage.events(if (full) now - UsageSource.WINDOW_MS else usageAt, now)
         usageAt = now
+        val events = fresh?.let { UsageScorer.mergeEvents(if (full) null else usageEvents, it, now - UsageSource.WINDOW_MS) }
+        usageEvents = events
         usageLaunches = events?.let { ev ->
             val owner = apps.filter { !it.isWork }.groupBy { it.key.packageName }
             UsageScorer.launchesFromEvents(ev, selfPkg) { e ->
@@ -705,7 +724,7 @@ class AppRepository(context: Context, private val onIconsStale: (String?, Long?)
                 (list.firstOrNull { it.key.className == e.className } ?: list.first()).key
             }
         }
-        if (debug) Log.d(TAG, "AppRepository.refreshUsage: access=${events != null} events=${events?.size} launches=${usageLaunches?.size}")
+        if (debug) Log.d(TAG, "AppRepository.refreshUsage: access=${events != null} full=$full read=${fresh?.size} events=${events?.size} launches=${usageLaunches?.size}")
     }
 
     private fun publish(forceCaches: Boolean = false) {

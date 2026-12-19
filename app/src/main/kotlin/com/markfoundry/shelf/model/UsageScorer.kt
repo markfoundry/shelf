@@ -39,6 +39,14 @@ object UsageScorer {
         if (usage == null) log else usage.filter { it.key.userSerial == ownerSerial } + log.filter { it.key.userSerial != ownerSerial }
 
     /**
+     * The usage events kept between reads: [old] (null after no read or a full read) plus the [fresh] events read
+     * since, both in time order, without those before [keepFrom]. Only new events are read each time; a 7-day read
+     * is slow on a phone with a long history.
+     */
+    fun mergeEvents(old: List<UsageEvent>?, fresh: List<UsageEvent>, keepFrom: Long): List<UsageEvent> =
+        ((old ?: emptyList()) + fresh).dropWhile { it.time < keepFrom }
+
+    /**
      * Turns ACTIVITY_RESUMED events (in time order) into launches: consecutive events of one package count once,
      * then Shelf itself and packages without a launcher entry ([keyOf] returns null) are dropped.
      */

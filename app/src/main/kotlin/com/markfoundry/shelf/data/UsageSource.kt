@@ -40,13 +40,13 @@ class UsageSource(context: Context) {
         false
     }
 
-    /** Resumed events of the last [days] days, oldest first. Null without access, when the user is locked, or on error. */
-    fun events(now: Long, days: Int = DAYS): List<UsageEvent>? {
+    /** Resumed events from [from] (inclusive) to [to], oldest first. Null without access, when the user is locked, or on error. */
+    fun events(from: Long, to: Long): List<UsageEvent>? {
         if (!hasAccess()) return null
         return try {
             if (app.getSystemService(UserManager::class.java)?.isUserUnlocked == false) return null
             val usm = app.getSystemService(UsageStatsManager::class.java) ?: return null
-            val q = usm.queryEvents(now - days * DAY_MS, now) ?: return null
+            val q = usm.queryEvents(from, to) ?: return null
             val out = ArrayList<UsageEvent>()
             val e = UsageEvents.Event()
             while (q.hasNextEvent()) {
@@ -66,7 +66,7 @@ class UsageSource(context: Context) {
     companion object {
         private const val TAG = "Shelf"
         const val DAYS = 7
-        private const val DAY_MS = 86_400_000L
+        const val WINDOW_MS = DAYS * 86_400_000L
 
         /** Opens Settings > Usage access, on Shelf's own page when the system supports it. */
         fun openSettings(context: Context): Boolean {

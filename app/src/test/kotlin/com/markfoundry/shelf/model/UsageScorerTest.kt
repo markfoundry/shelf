@@ -22,6 +22,17 @@ class UsageScorerTest {
         assertEquals(listOf(Launch(2, k("w", 10))), UsageScorer.inputs(log, emptyList(), owner))
     }
 
+    @Test fun usageEventsAreReadOnceThenOnlyTheNewOnesAreAdded() {
+        val old = listOf(UsageEvent(10, "a", null), UsageEvent(20, "b", null), UsageEvent(30, "c", null))
+        val fresh = listOf(UsageEvent(40, "d", null), UsageEvent(50, "a", null))
+        // New events go after the kept ones; events before the window start drop off.
+        assertEquals(listOf(30L, 40L, 50L), UsageScorer.mergeEvents(old, fresh, keepFrom = 25).map { it.time })
+        assertEquals(old + fresh, UsageScorer.mergeEvents(old, fresh, keepFrom = 0))
+        // A full read: nothing kept from before.
+        assertEquals(fresh, UsageScorer.mergeEvents(null, fresh, keepFrom = 0))
+        assertTrue(UsageScorer.mergeEvents(old, emptyList(), keepFrom = 60).isEmpty())
+    }
+
     @Test fun eventsCollapseRepeatsAndDropShelfAndUnknownPackages() {
         val known = setOf("p.mail", "p.chat")
         val events = listOf(

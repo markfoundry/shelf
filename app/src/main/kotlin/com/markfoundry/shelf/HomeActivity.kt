@@ -331,7 +331,7 @@ class HomeActivity : Activity(), IconView.Host, DragController.Host {
     override fun onIconTap(v: IconView) {
         val app = v.app ?: return
         val user = shelf.repository.info(app.key)?.user ?: return
-        if (Launcher.start(this, ComponentName(app.key.packageName, app.key.className), user, v, v.iconBounds(), app.isPaused)) {
+        if (Launcher.start(this, ComponentName(app.key.packageName, app.key.className), user, v, v.iconBounds(), app.isPaused, shelf.repository.isSuspended(app))) {
             shelf.repository.recordLaunch(app.key)
         }
     }

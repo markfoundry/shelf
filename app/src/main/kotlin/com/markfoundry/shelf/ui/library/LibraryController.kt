@@ -42,6 +42,8 @@ class LibraryController(
     private var search: SearchOverlayView? = null
     private var menu: PopupMenuView? = null
     private var snapshot: Snapshot = Snapshot.EMPTY
+    /** Debug: log the version the first frame after [start] shows. */
+    private var firstFrame = false
     private val guard = SnapshotGuard()
     private var bars = Bars.NONE
     private val debug = activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -63,6 +65,7 @@ class LibraryController(
     }
 
     fun start() {
+        firstFrame = true
         shelf.repository.addListener(snapshotListener)
         icons.addListener(iconListener)
         offer(shelf.repository.snapshot)
@@ -90,6 +93,10 @@ class LibraryController(
     /** A frame was drawn without a view fault: what is on screen is good. */
     fun onDrawn() {
         guard.drawn()
+        if (firstFrame) {
+            firstFrame = false
+            if (debug) Log.d("Shelf", "LibraryController.onDrawn: first frame after start shows v${snapshot.version}")
+        }
         if (!iconsLogged && snapshot.version > 0) checkFirstIcons()
     }
 
@@ -115,6 +122,7 @@ class LibraryController(
 
     private fun render(s: Snapshot) {
         snapshot = s
+        if (debug) Log.d("Shelf", "LibraryController.render: v${s.version}")
         if (!snapshotLogged && s.version > 0) {
             snapshotLogged = true
             Log.i("Shelf", "LibraryController.timing: first snapshot ${sinceStart()} ms after process start (${s.apps.size} apps)")
@@ -150,8 +158,8 @@ class LibraryController(
 
     override fun onLaunch(app: AppEntry, view: View, rect: Rect) {
         val user = shelf.repository.info(app.key)?.user ?: return
-        val ok = Launcher.start(activity, ComponentName(app.key.packageName, app.key.className), user, view, rect, app.isPaused)
-        if (ok) shelf.repository.recordLaunch(app.key)
+        val counts = Launcher.start(activity, ComponentName(app.key.packageName, app.key.className), user, view, rect, app.isPaused, shelf.repository.isSuspended(app))
+        if (counts) shelf.repository.recordLaunch(app.key)
     }
 
     override fun onOpenTile(tile: Tile, view: View) {

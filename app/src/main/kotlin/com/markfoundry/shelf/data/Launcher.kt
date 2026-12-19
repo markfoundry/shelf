@@ -27,12 +27,13 @@ object Launcher {
     private val worker by lazy { Handler(HandlerThread("shelf-unpause").apply { start() }.looper) }
 
     /**
-     * Returns true when the start call went through. [local] is the icon rect inside [source], in view pixels;
-     * null means the whole view.
+     * Returns true when the launch counts for Suggestions: the start call went through and the app is not
+     * [suspended] (that start only shows the system's "app paused" dialog). [local] is the icon rect inside
+     * [source], in view pixels; null means the whole view.
      */
     fun start(
         context: Context, component: ComponentName, user: UserHandle,
-        source: View?, local: Rect? = null, paused: Boolean = false,
+        source: View?, local: Rect? = null, paused: Boolean = false, suspended: Boolean = false,
     ): Boolean {
         // A fast double tap: the second one is dropped (one start, one launch line).
         if (!gate.allow(component.packageName, user.hashCode().toString(), SystemClock.uptimeMillis())) {
@@ -55,7 +56,7 @@ object Launcher {
         return try {
             val la = context.getSystemService(LauncherApps::class.java)
             la.startMainActivity(component, user, bounds, opts)
-            true
+            !suspended
         } catch (e: RuntimeException) {
             // SecurityException, ActivityNotFoundException, IllegalStateException (locked profile) and friends.
             fail(context, "start", component, e)
