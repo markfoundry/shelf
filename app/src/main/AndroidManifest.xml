@@ -64,16 +64,16 @@
             </intent-filter>
         </activity>
 
+        <!-- No launcher icon: opened from the Library (long-press the search pill) or from App info > Settings. -->
         <activity
             android:name=".SettingsActivity"
             android:exported="true"
-            android:icon="@mipmap/ic_settings"
             android:label="Shelf Settings"
             android:taskAffinity="com.markfoundry.shelf.settings"
             android:theme="@style/SettingsTheme">
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 

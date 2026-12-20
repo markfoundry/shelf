@@ -2,5 +2,4 @@
 <resources>
     <color name="ic_shelf_bg">#1C1C1E</color>
     <color name="ic_library_bg">#0A84FF</color>
-    <color name="ic_settings_bg">#636366</color>
 </resources>

@@ -33,7 +33,7 @@ Debug and release are signed with the same debug key, so one can replace the oth
 - Dock icon: open the One UI app drawer, find "App Library", long-press it, drag it into the dock.
 - Side key: Settings > Advanced features > Side button > Double press > Open app > App Library.
 - Quick Settings: pull down twice, tap the pencil (edit), drag "App Library" into the active tiles.
-- Settings: long-press the search pill at the top of the App Library, then "Shelf Settings". The "Shelf Settings" icon in the app drawer opens the same screen.
+- Settings: long-press the search pill at the top of the App Library, then "Shelf Settings". Android may also show it on the App info page of the app. Only one icon is installed: App Library.
 - Back closes the search or an open folder first, then leaves the App Library.
 - Paused work apps cannot be turned on from Shelf while One UI Home is the home app (Android allows that only to the home app). Shelf shows a note; use the Work switch in Quick Settings.
 

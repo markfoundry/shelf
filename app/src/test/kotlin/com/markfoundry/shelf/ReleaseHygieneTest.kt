@@ -44,14 +44,16 @@ class ReleaseHygieneTest {
         assertEquals("true", manifest.children("application").single().getAttribute("android:enableOnBackInvokedCallback"))
     }
 
-    @Test fun libraryAndSettingsAreExportedLauncherEntries() {
-        for (name in listOf(".LibraryActivity", ".SettingsActivity")) {
-            val a = activity(name)
-            assertEquals(name, "true", a.getAttribute("android:exported"))
-            assertEquals(name, listOf(setOf("android.intent.action.MAIN") to setOf("android.intent.category.LAUNCHER")), filters(a))
-        }
-        assertEquals("App Library", activity(".LibraryActivity").getAttribute("android:label"))
-        assertEquals("Shelf Settings", activity(".SettingsActivity").getAttribute("android:label"))
+    @Test fun onlyTheLibraryHasALauncherIcon() {
+        val lib = activity(".LibraryActivity")
+        assertEquals("true", lib.getAttribute("android:exported"))
+        assertEquals(listOf(setOf("android.intent.action.MAIN") to setOf("android.intent.category.LAUNCHER")), filters(lib))
+        assertEquals("App Library", lib.getAttribute("android:label"))
+        // Settings: no icon of its own, reached from the Library or from App info.
+        val settings = activity(".SettingsActivity")
+        assertEquals("true", settings.getAttribute("android:exported"))
+        assertEquals(listOf(setOf("android.intent.action.APPLICATION_PREFERENCES") to setOf("android.intent.category.DEFAULT")), filters(settings))
+        assertEquals("Shelf Settings", settings.getAttribute("android:label"))
     }
 
     @Test fun assignActivityIsNotExported() {
