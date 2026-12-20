@@ -101,3 +101,7 @@ a shell settings put global animator_duration_scale 0   # animations off (1 to u
 - Clean up: `tools/stubs/make-stubs.sh uninstall` (it only removes the stub packages).
 
 Phone checks: `docs/PHONE-CHECKLIST.md`. Plan: `docs/PLAN.md`. History: `docs/PROGRESS.md`.
+
+## Licence
+
+(c) 2026 Priyanshu Garg, under the [PolyForm Strict License 1.0.0](LICENSE): personal and other noncommercial use is fine. Sharing it or changing it is not, unless the owner agrees.
