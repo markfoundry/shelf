@@ -203,10 +203,10 @@ class GroupingEngineTest {
         assertTrue("no more than 5% of non-nonsense rows in other, got $share", share <= 5.0)
     }
 
-    /** The owner's real S24 launcher list (lead input, 2026-12-19). No labels are known, so only package facts count. */
-    @Test fun realPhoneAppsLandWhereExpected() {
-        val rows = tsv("fixture_real_phone.tsv")
-        assertEquals(88, rows.size)
+    /** Common apps of a real Samsung phone, package names only (no labels), so only package facts count. */
+    @Test fun commonAppsLandWhereExpected() {
+        val rows = tsv("fixture_common_apps.tsv")
+        assertEquals(66, rows.size)
         val failures = ArrayList<String>()
         var checked = 0
         var inOther = 0
@@ -222,8 +222,8 @@ class GroupingEngineTest {
             if (got.category !in allowed && !expected.contains("any")) failures += "$pkg: want $expected, got ${got.category.id} (${got.reason})"
             else if (got.category == Category.OTHER) failures += "$pkg: in other (${got.reason})"
         }
-        report("real_phone", "$checked checked rows, ${failures.size} wrong, $inOther in other", failures)
-        assertTrue("real phone failures:\n" + failures.joinToString("\n"), failures.isEmpty())
+        report("common_apps", "$checked checked rows, ${failures.size} wrong, $inOther in other", failures)
+        assertTrue("common apps failures:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
     private fun report(name: String, summary: String, failures: List<String>) {

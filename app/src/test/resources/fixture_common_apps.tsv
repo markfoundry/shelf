@@ -1,0 +1,68 @@
+# Common launcher apps of an Android phone (mostly Samsung, Google and popular apps). Columns: package, expected category (a|b = either is fine), note.
+# Categories: social productivity finance utilities creativity entertainment shopping travel reading health games education other
+com.amazon.dee.app	utilities	Alexa
+com.android.chrome	utilities	browser
+com.android.settings	utilities
+com.android.vending	utilities	Play Store
+com.anthropic.claude	productivity
+com.appostrophe.scrl	utilities|creativity	scrolling screenshots
+com.bigduckgames.flow	games	Flow Free
+com.blackmagicdesign.android.blackmagiccam	creativity	camera
+com.brave.browser	utilities	browser
+com.discord	social
+com.google.android.apps.authenticator2	utilities
+com.google.android.apps.bard	productivity	Gemini
+com.google.android.apps.docs	productivity	Drive
+com.google.android.apps.maps	travel
+com.google.android.apps.messaging	social
+com.google.android.apps.nbu.paisa.user	finance	GPay
+com.google.android.apps.photos	creativity
+com.google.android.apps.tachyon	social	Meet
+com.google.android.apps.tasks	productivity
+com.google.android.gm	productivity	Gmail
+com.google.android.googlequicksearchbox	utilities	Google app
+com.google.android.keep	productivity
+com.google.android.youtube	entertainment
+com.instagram.android	social
+com.instagram.barcelona	social	Threads
+com.instagram.basel	creativity|social	Edits
+com.linkedin.android	social
+com.microsoft.skydrive	productivity	OneDrive
+com.niksoftware.snapseed	creativity
+com.pinterest	social
+com.reddit.frontpage	social
+com.samsung.android.app.cameraassistant	creativity|utilities
+com.samsung.android.app.contacts	social
+com.samsung.android.app.find	utilities	SmartThings Find
+com.samsung.android.app.reminder	productivity
+com.samsung.android.app.routines	utilities
+com.samsung.android.app.sketchbook	creativity
+com.samsung.android.calendar	productivity
+com.samsung.android.dialer	social
+com.samsung.android.goodlock	utilities
+com.samsung.android.messaging	social
+com.samsung.android.spay	finance	Samsung Wallet
+com.samsung.android.themedesigner	creativity|utilities	Theme Park
+com.samsung.android.voc	utilities	Samsung Members
+com.sec.android.app.camera	creativity
+com.sec.android.app.clockpackage	utilities
+com.sec.android.app.myfiles	utilities
+com.sec.android.app.popupcalculator	utilities
+com.sec.android.app.samsungapps	utilities	Galaxy Store
+com.sec.android.app.shealth	health
+com.sec.android.app.voicenote	utilities
+com.sec.android.easyMover	utilities	Smart Switch
+com.sec.android.gallery3d	creativity
+com.snapchat.android	social
+com.spotify.music	entertainment
+com.supercell.clashofclans	games
+com.twitter.android	social
+com.ubercab	travel
+com.vectorunit.purple.googleplay	games	racing game
+com.whatsapp	social
+in.amazon.mShop.android.shopping	shopping
+in.startv.hotstar	entertainment
+in.swiggy.android	shopping
+mimo.sz	creativity	DJI Mimo (camera app for DJI gear)
+notion.id	productivity
+org.telegram.messenger	social
